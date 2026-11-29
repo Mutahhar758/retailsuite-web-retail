@@ -25,6 +25,8 @@ import { useGridKeyboard, selectInputOnFocus } from '../../hooks/useGridKeyboard
 import { getItemSelectProps, type SelectableItemLike } from '../../utils/itemSelectOptions';
 import { InlineMultiPaymentSection, type PaymentEntry } from '../../components/InlineMultiPaymentSection';
 import { PurchaseSalePriceModal } from '../../components/purchases/PurchaseSalePriceModal';
+import { VoucherAttachmentsDropper } from '../../components/common/VoucherAttachmentsDropper';
+import { useVoucherAttachments } from '../../hooks/useVoucherAttachments';
 
 const { Title, Text } = Typography;
 
@@ -143,6 +145,14 @@ export const NormalPurchaseForm: React.FC = () => {
   const [priceModalRowKey, setPriceModalRowKey] = useState<any>(null);
 
   const isEdit = !!voucherNo && voucherNo !== 'new' && voucherNo !== '[object Object]';
+  const {
+    attachments,
+    setAttachments,
+    attachmentsLoading,
+    handleRemoveSaved,
+    syncAttachments,
+    resetAttachments,
+  } = useVoucherAttachments('Purchases', voucherNo, isEdit);
 
   // Keyboard navigation refs
   const pendingFocusRef = useRef<{ rowIdx: number; colKey: string } | null>(null);
@@ -260,6 +270,7 @@ export const NormalPurchaseForm: React.FC = () => {
     form.resetFields();
     form.setFieldsValue({ date: dayjs(), cashPaid: 0, cashBack: 0 });
     setSplitPayments([]);
+    resetAttachments();
     setResetCounter(c => c + 1);
     setPurchaseLines([{
       key: Date.now(),
@@ -702,10 +713,12 @@ export const NormalPurchaseForm: React.FC = () => {
 
       if (isEdit) {
         await purchaseService.update(voucherNo!, request);
+        await syncAttachments(voucherNo!, true);
         message.success('Purchase updated successfully');
       } else {
         const res = await purchaseService.create(request);
         const newVNo = (typeof res === 'object' && res !== null) ? ((res as any).body || (res as any).voucherNo || String(res)) : String(res);
+        await syncAttachments(newVNo, false);
         message.success('Purchase created successfully: ' + newVNo);
         handleNew();
       }
@@ -1282,6 +1295,14 @@ export const NormalPurchaseForm: React.FC = () => {
               </Col>
             </Row>
           </div>
+          <VoucherAttachmentsDropper
+            value={attachments}
+            onChange={setAttachments}
+            onRemoveSaved={handleRemoveSaved}
+            maxFiles={2}
+            disabled={loading}
+            loading={attachmentsLoading}
+          />
         </Form>
       </Card>
 

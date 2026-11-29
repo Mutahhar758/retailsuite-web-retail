@@ -37,6 +37,8 @@ import {
   type SaleReceiptLineItem
 } from '../../utils/saleReceiptPrint';
 import { resolveDefaultPrintBehavior, type PrintAction } from '../../utils/printRuleUtils';
+import { VoucherAttachmentsDropper } from '../../components/common/VoucherAttachmentsDropper';
+import { useVoucherAttachments } from '../../hooks/useVoucherAttachments';
 
 const { Title, Text } = Typography;
 
@@ -58,6 +60,14 @@ export const WandaSaleForm: React.FC = () => {
   const currentOrg = licenses.find(l => l.tenantIdentifier === currentTenantIdentifier);
   const { voucherNo } = useParams<{ voucherNo: string }>();
   const isEdit = !!voucherNo && voucherNo !== 'new';
+  const {
+    attachments,
+    setAttachments,
+    attachmentsLoading,
+    handleRemoveSaved,
+    syncAttachments,
+    resetAttachments,
+  } = useVoucherAttachments('Sales', voucherNo, isEdit);
   const navigate = useNavigate();
   const location = useLocation();
   const { getSetting, fetchSettings, settings } = useSettingsStore();
@@ -984,6 +994,7 @@ export const WandaSaleForm: React.FC = () => {
 
       if (isEdit) {
         await saleService.update(voucherNo!, request);
+        await syncAttachments(voucherNo!, true);
         message.success('Sale updated successfully');
         if (shouldPrint && receiptDraft) {
           receiptDraft.voucherNo = `SL-${voucherNo}`;
@@ -1005,6 +1016,7 @@ export const WandaSaleForm: React.FC = () => {
             duration: 8,
           });
         } else {
+          await syncAttachments(newVno, false);
           message.success(`Sale created successfully. Voucher: SL-${newVno}`);
         }
 
@@ -1023,6 +1035,7 @@ export const WandaSaleForm: React.FC = () => {
           setReceiptModalVisible(true);
         }
 
+        resetAttachments();
         handleCloseActiveTabAfterSave();
       }
     } catch (error) {
@@ -1735,6 +1748,14 @@ export const WandaSaleForm: React.FC = () => {
             </Col>
           </Row>
         </div>
+        <VoucherAttachmentsDropper
+          value={attachments}
+          onChange={setAttachments}
+          onRemoveSaved={handleRemoveSaved}
+          maxFiles={2}
+          disabled={loading}
+          loading={attachmentsLoading}
+        />
       </Form>
 
       <CustomerPriceHistoryModal

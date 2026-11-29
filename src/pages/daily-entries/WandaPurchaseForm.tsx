@@ -20,6 +20,8 @@ import { useGridKeyboard, selectInputOnFocus } from '../../hooks/useGridKeyboard
 import { getItemSelectProps, type SelectableItemLike } from '../../utils/itemSelectOptions';
 import { PurchaseSalePriceModal } from '../../components/purchases/PurchaseSalePriceModal';
 import { useSettingsStore, PURCHASE_ALLOW_SALE_PRICE_UPDATE_KEY } from '../../stores/useSettingsStore';
+import { VoucherAttachmentsDropper } from '../../components/common/VoucherAttachmentsDropper';
+import { useVoucherAttachments } from '../../hooks/useVoucherAttachments';
 
 const { Title, Text } = Typography;
 
@@ -131,6 +133,14 @@ export const WandaPurchaseForm: React.FC = () => {
   const [priceModalRowKey, setPriceModalRowKey] = useState<any>(null);
 
   const isEdit = !!voucherNo && voucherNo !== 'new' && voucherNo !== '[object Object]';
+  const {
+    attachments,
+    setAttachments,
+    attachmentsLoading,
+    handleRemoveSaved,
+    syncAttachments,
+    resetAttachments,
+  } = useVoucherAttachments('Purchases', voucherNo, isEdit);
 
   // Keyboard navigation refs
   const pendingFocusRef = useRef<{ rowIdx: number; colKey: string } | null>(null);
@@ -196,8 +206,9 @@ export const WandaPurchaseForm: React.FC = () => {
       packQty: 0,
       packing: 0
     }]);
+    resetAttachments();
     setTimeout(() => datePickerRef.current?.focus(), 50);
-  }, [form, isEdit, navigate]);
+  }, [form, isEdit, navigate, resetAttachments]);
 
   useEffect(() => {
     const fetchLookups = async () => {
@@ -470,10 +481,12 @@ export const WandaPurchaseForm: React.FC = () => {
 
       if (isEdit) {
         await purchaseService.update(voucherNo!, request);
+        await syncAttachments(voucherNo!, true);
         message.success('Purchase updated successfully');
       } else {
         const res = await purchaseService.create(request);
         const newVNo = (typeof res === 'object' && res !== null) ? ((res as any).body || (res as any).voucherNo || String(res)) : String(res);
+        await syncAttachments(newVNo, false);
         message.success('Purchase created successfully: ' + newVNo);
         handleNew();
       }
@@ -949,6 +962,14 @@ export const WandaPurchaseForm: React.FC = () => {
               </Col>
             </Row>
           </div>
+          <VoucherAttachmentsDropper
+            value={attachments}
+            onChange={setAttachments}
+            onRemoveSaved={handleRemoveSaved}
+            maxFiles={2}
+            disabled={loading}
+            loading={attachmentsLoading}
+          />
         </Form>
       </Card>
 

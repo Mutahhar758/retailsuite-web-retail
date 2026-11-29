@@ -38,6 +38,8 @@ import { useGridKeyboard, closeOpenSelectDropdowns, selectInputOnFocus } from '.
 import { getItemSelectProps, type SelectableItemLike } from '../../utils/itemSelectOptions';
 import { SaleReceiptModal } from '../../components/SaleReceiptModal';
 import { InlineMultiPaymentSection, type PaymentEntry } from '../../components/InlineMultiPaymentSection';
+import { VoucherAttachmentsDropper } from '../../components/common/VoucherAttachmentsDropper';
+import { useVoucherAttachments } from '../../hooks/useVoucherAttachments';
 import {
   printSaleReceiptDirect,
   type SaleReceiptData,
@@ -163,6 +165,14 @@ export const NormalSaleForm: React.FC = () => {
 
   const { voucherNo } = useParams<{ voucherNo: string }>();
   const isEdit = !!voucherNo && voucherNo !== 'new';
+  const {
+    attachments,
+    setAttachments,
+    attachmentsLoading,
+    handleRemoveSaved,
+    syncAttachments,
+    resetAttachments,
+  } = useVoucherAttachments('Sales', voucherNo, isEdit);
   const navigate = useNavigate();
   const isDateLocked = usePeriodLockStore((s) => s.isDateLocked);
   const location = useLocation();
@@ -1332,6 +1342,7 @@ export const NormalSaleForm: React.FC = () => {
 
       if (isEdit) {
         await saleService.update(voucherNo!, request);
+        await syncAttachments(voucherNo!, true);
         message.success('Sale updated successfully');
         if (shouldPrint && receiptDraft) {
           receiptDraft.voucherNo = `SL-${voucherNo}`;
@@ -1353,6 +1364,7 @@ export const NormalSaleForm: React.FC = () => {
             duration: 8,
           });
         } else {
+          await syncAttachments(newVno, false);
           message.success(`Sale created successfully. Voucher: SL-${newVno}`);
         }
 
@@ -1371,6 +1383,7 @@ export const NormalSaleForm: React.FC = () => {
           setReceiptModalVisible(true);
         }
 
+        resetAttachments();
         handleCloseActiveTabAfterSave();
       }
     } catch (error) {
@@ -2218,6 +2231,14 @@ export const NormalSaleForm: React.FC = () => {
             </Col>
           </Row>
         </div>
+        <VoucherAttachmentsDropper
+          value={attachments}
+          onChange={setAttachments}
+          onRemoveSaved={handleRemoveSaved}
+          maxFiles={2}
+          disabled={loading}
+          loading={attachmentsLoading}
+        />
       </Form>
 
       <CustomerPriceHistoryModal

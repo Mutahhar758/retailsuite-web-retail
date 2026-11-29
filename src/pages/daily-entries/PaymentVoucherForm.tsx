@@ -16,6 +16,8 @@ import { chartOfAccountService, type ChartOfAccountHeadDto } from '../../service
 import { narrationService, type NarrationDto } from '../../services/narrationService';
 import { useGridKeyboard, selectInputOnFocus } from '../../hooks/useGridKeyboard';
 import { usePeriodLockStore } from '../../stores/usePeriodLockStore';
+import { VoucherAttachmentsDropper } from '../../components/common/VoucherAttachmentsDropper';
+import { useVoucherAttachments } from '../../hooks/useVoucherAttachments';
 
 const { Title, Text } = Typography;
 
@@ -167,6 +169,14 @@ export const PaymentVoucherForm: React.FC = () => {
   const [balances, setBalances] = useState<Record<string, number>>({});
 
   const isEdit = !!voucherNo && voucherNo !== 'new';
+  const {
+    attachments,
+    setAttachments,
+    attachmentsLoading,
+    handleRemoveSaved,
+    syncAttachments,
+    resetAttachments,
+  } = useVoucherAttachments('Payments', voucherNo, isEdit);
 
   // Keyboard navigation & Focus management
   const pendingFocusRef = useRef<{ rowIdx: number; colKey: string } | null>(null);
@@ -222,8 +232,9 @@ export const PaymentVoucherForm: React.FC = () => {
       remarks: ''
     }]);
     setBalances({});
+    resetAttachments();
     setTimeout(() => datePickerRef.current?.focus(), 50);
-  }, [form, isEdit, navigate]);
+  }, [form, isEdit, navigate, resetAttachments]);
 
   useEffect(() => {
     const fetchLookups = async () => {
@@ -352,9 +363,11 @@ export const PaymentVoucherForm: React.FC = () => {
 
       if (isEdit) {
         await paymentService.update(voucherNo!, request);
+        await syncAttachments(voucherNo!, true);
         message.success('Voucher updated successfully');
       } else {
         const newVNo = await paymentService.create(request);
+        await syncAttachments(newVNo, false);
         message.success('Voucher created successfully: ' + newVNo);
         handleNew();
       }
@@ -669,6 +682,14 @@ export const PaymentVoucherForm: React.FC = () => {
               </div>
             </div>
           )}
+          <VoucherAttachmentsDropper
+            value={attachments}
+            onChange={setAttachments}
+            onRemoveSaved={handleRemoveSaved}
+            maxFiles={2}
+            disabled={loading}
+            loading={attachmentsLoading}
+          />
         </Form>
       </Card>
     </div>

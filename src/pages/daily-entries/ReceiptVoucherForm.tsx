@@ -16,6 +16,8 @@ import { chartOfAccountService, type ChartOfAccountHeadDto } from '../../service
 import { narrationService, type NarrationDto } from '../../services/narrationService';
 import { useGridKeyboard, selectInputOnFocus } from '../../hooks/useGridKeyboard';
 import { usePeriodLockStore } from '../../stores/usePeriodLockStore';
+import { VoucherAttachmentsDropper } from '../../components/common/VoucherAttachmentsDropper';
+import { useVoucherAttachments } from '../../hooks/useVoucherAttachments';
 
 const { Title, Text } = Typography;
 
@@ -167,6 +169,14 @@ export const ReceiptVoucherForm: React.FC = () => {
   const [balances, setBalances] = useState<Record<string, number>>({});
 
   const isEdit = !!voucherNo && voucherNo !== 'new';
+  const {
+    attachments,
+    setAttachments,
+    attachmentsLoading,
+    handleRemoveSaved,
+    syncAttachments,
+    resetAttachments,
+  } = useVoucherAttachments('Receipts', voucherNo, isEdit);
 
   // Keyboard navigation & Focus management
   const pendingFocusRef = useRef<{ rowIdx: number; colKey: string } | null>(null);
@@ -222,8 +232,9 @@ export const ReceiptVoucherForm: React.FC = () => {
       remarks: ''
     }]);
     setBalances({});
+    resetAttachments();
     setTimeout(() => datePickerRef.current?.focus(), 50);
-  }, [form, isEdit, navigate]);
+  }, [form, isEdit, navigate, resetAttachments]);
 
   useEffect(() => {
     const fetchLookups = async () => {
@@ -352,9 +363,11 @@ export const ReceiptVoucherForm: React.FC = () => {
 
       if (isEdit) {
         await receiptService.update(voucherNo!, request);
+        await syncAttachments(voucherNo!, true);
         message.success('Voucher updated successfully');
       } else {
         const newVNo = await receiptService.create(request);
+        await syncAttachments(newVNo, false);
         message.success('Voucher created successfully: ' + newVNo);
         handleNew();
       }
@@ -629,7 +642,7 @@ export const ReceiptVoucherForm: React.FC = () => {
               );
             }}
           />
-        <KeyboardShortcutsBar shortcuts={[{ key: 'F1', label: 'New' }, { key: 'F2', label: 'Cash / Bank' }, { key: 'F5', label: 'Save' }, { key: 'Ins', label: 'Add Row' }, { key: 'Enter', label: 'Next Field' }, { key: '↑↓←→', label: 'Navigate' }, { key: 'Esc', label: 'Cancel Edit' }]} />
+          <KeyboardShortcutsBar shortcuts={[{ key: 'F1', label: 'New' }, { key: 'F2', label: 'Cash / Bank' }, { key: 'F5', label: 'Save' }, { key: 'Ins', label: 'Add Row' }, { key: 'Enter', label: 'Next Field' }, { key: '↑↓←→', label: 'Navigate' }, { key: 'Esc', label: 'Cancel Edit' }]} />
 
           {Object.keys(balances).length > 0 && (
             <div className="mt-8 pt-6 border-t border-gray-100">
@@ -669,6 +682,14 @@ export const ReceiptVoucherForm: React.FC = () => {
               </div>
             </div>
           )}
+          <VoucherAttachmentsDropper
+            value={attachments}
+            onChange={setAttachments}
+            onRemoveSaved={handleRemoveSaved}
+            maxFiles={2}
+            disabled={loading}
+            loading={attachmentsLoading}
+          />
         </Form>
       </Card>
     </div>
