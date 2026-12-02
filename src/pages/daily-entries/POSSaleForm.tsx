@@ -35,7 +35,7 @@ import { itemCategoryService, type ItemCategoryDto } from '../../services/itemCa
 import type { NarrationDto } from '../../services/narrationService';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { kotService, type DiningTableDto, type KotOrderResponse } from '../../services/kotService';
-import { useSettingsStore, BILL_THANK_YOU_KEY, BILL_THANK_YOU_DEFAULT, BILL_DEFAULT_FORMAT_KEY, RESTAURANT_ENABLE_KOT_KEY, RESTAURANT_ENABLE_DINE_IN_KEY, RESTAURANT_ENABLE_KDS_KEY, RESTAURANT_ENABLE_VOICE_CALLOUT_KEY, RESTAURANT_VOICE_CALLOUT_SPEED_KEY, RESTAURANT_VOICE_CALLOUT_ACCENT_KEY, BARCODE_FAST_SCAN_SOUND_KEY } from '../../stores/useSettingsStore';
+import { useSettingsStore, BILL_THANK_YOU_KEY, BILL_THANK_YOU_DEFAULT, BILL_DEFAULT_FORMAT_KEY, RESTAURANT_ENABLE_KOT_KEY, RESTAURANT_ENABLE_DINE_IN_KEY, RESTAURANT_ENABLE_KDS_KEY, RESTAURANT_ENABLE_VOICE_CALLOUT_KEY, RESTAURANT_VOICE_CALLOUT_SPEED_KEY, RESTAURANT_VOICE_CALLOUT_ACCENT_KEY, BARCODE_FAST_SCAN_SOUND_KEY, SALE_DEFAULT_ACCOUNT_KEY } from '../../stores/useSettingsStore';
 import { printKotSlip } from '../../utils/kotPrint';
 import { printSaleReceiptPdf, resolveSaleBillPdfLayout } from '../../utils/saleReceiptPrint';
 import { speakKotOrder, type VoiceAccentType } from '../../utils/kotSpeech';
@@ -95,6 +95,16 @@ export const POSSaleForm: React.FC = () => {
   const hasVoiceCallout = hasKotFeature && (settingVoiceCallout !== '' ? settingVoiceCallout === 'true' : false);
   const voiceSpeed = parseFloat(getSetting(RESTAURANT_VOICE_CALLOUT_SPEED_KEY, '1.0')) || 1.0;
   const voiceAccent = (getSetting(RESTAURANT_VOICE_CALLOUT_ACCENT_KEY, 'pakistani_male') as VoiceAccentType) || 'pakistani_male';
+  const defaultSaleAccountId = getSetting(SALE_DEFAULT_ACCOUNT_KEY, '');
+
+  const resolveDefaultCustomer = useCallback((customerList: ChartOfAccountHeadDto[]): ChartOfAccountHeadDto | null => {
+    if (customerList.length === 0) return null;
+    if (defaultSaleAccountId) {
+      const matched = customerList.find(c => c.account === defaultSaleAccountId);
+      if (matched) return matched;
+    }
+    return customerList[0];
+  }, [defaultSaleAccountId]);
 
   useEffect(() => {
     if (!settingsInitialized) {
@@ -150,6 +160,17 @@ export const POSSaleForm: React.FC = () => {
     }];
   });
   const [activeTabId, setActiveTabId] = useState<string>(() => tabs[0].id);
+
+  // If settings finish loading after customers were cached, apply configured default account to untouched empty tabs
+  useEffect(() => {
+    if (!settingsInitialized || !defaultSaleAccountId || customers.length === 0) return;
+    const matched = customers.find(c => c.account === defaultSaleAccountId);
+    if (!matched) return;
+    setTabs(prev => prev.map(t => {
+      const isUntouched = t.cart.length === 0 && !t.activeKotId && (!t.selectedCustomer || t.selectedCustomer.account === customers[0]?.account);
+      return isUntouched ? { ...t, selectedCustomer: matched } : t;
+    }));
+  }, [settingsInitialized, defaultSaleAccountId, customers]);
 
   // Derived active tab state
   const activeTab = tabs.find(t => t.id === activeTabId) || tabs[0];
@@ -280,7 +301,9 @@ export const POSSaleForm: React.FC = () => {
       .then(data => {
         setCustomers(data);
         if (data.length > 0) {
-          setTabs(prev => prev.map(t => ({ ...t, selectedCustomer: data[0] })));
+          const configuredId = useSettingsStore.getState().getSetting(SALE_DEFAULT_ACCOUNT_KEY, '');
+          const defaultCust = (configuredId ? data.find(c => c.account === configuredId) : null) || data[0];
+          setTabs(prev => prev.map(t => ({ ...t, selectedCustomer: t.selectedCustomer || defaultCust })));
         }
       })
       .catch(err => {
@@ -763,7 +786,7 @@ export const POSSaleForm: React.FC = () => {
     setTenderedCash(null);
     setSelectedNarration(null);
     if (customers.length > 0) {
-      setSelectedCustomer(customers[0]);
+      setSelectedCustomer(resolveDefaultCustomer(customers));
     }
     setSearchItemQuery('');
     setActiveCategory('all');
@@ -1190,7 +1213,7 @@ export const POSSaleForm: React.FC = () => {
     const newTab: InvoiceTab = {
       id: newTabId,
       name: `Tab ${nextNum}`,
-      selectedCustomer: customers.length > 0 ? customers[0] : null,
+      selectedCustomer: resolveDefaultCustomer(customers),
       selectedNarration: null,
       cart: [],
       discountPercent: 0,

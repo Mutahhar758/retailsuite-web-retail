@@ -61,6 +61,7 @@ import {
   SUPPLY_ENABLE_KEY,
   TRANSACTION_ENABLE_CARRIAGE_KEY,
   PURCHASE_ALLOW_SALE_PRICE_UPDATE_KEY,
+  SALE_DEFAULT_ACCOUNT_KEY,
   BARCODE_FAST_SCAN_ENABLED_KEY,
   BARCODE_FAST_SCAN_INCREMENT_KEY,
   BARCODE_FAST_SCAN_SOUND_KEY,
@@ -80,6 +81,8 @@ import {
 import { inventoryService, type Item } from '../../services/inventoryService';
 import { parseBarcodePayload, type ParsedBarcodeResult } from '../../utils/barcodeParser';
 import { customerCategoryService, type CustomerCategoryResponse } from '../../services/customerCategoryService';
+import { chartOfAccountService, type ChartOfAccountHeadDto } from '../../services/chartOfAccountService';
+import { COA_ROOT_IDS } from '../../constants/chartOfAccountConstants';
 import { PrintRuleEditor } from '../../components/PrintRuleEditor';
 import {
   BILL_PRINT_RULE_GLOBAL_KEY,
@@ -124,6 +127,9 @@ export const SettingsPage: React.FC = () => {
   const [supplyEnabled, setSupplyEnabled] = useState(false);
   const [carriageEnabled, setCarriageEnabled] = useState(false);
   const [allowPurchaseSalePriceUpdate, setAllowPurchaseSalePriceUpdate] = useState(false);
+  const [defaultSaleAccountId, setDefaultSaleAccountId] = useState<string>('');
+  const [customerAccounts, setCustomerAccounts] = useState<ChartOfAccountHeadDto[]>([]);
+  const [loadingCustomers, setLoadingCustomers] = useState(false);
   const [savingInventory, setSavingInventory] = useState(false);
   const [inventoryLastSaved, setInventoryLastSaved] = useState<string | null>(null);
 
@@ -180,6 +186,12 @@ export const SettingsPage: React.FC = () => {
       .then(setCustomerCategories)
       .catch(() => {})
       .finally(() => setLoadingCategories(false));
+    setLoadingCustomers(true);
+    chartOfAccountService
+      .getCustomerAccounts()
+      .then(setCustomerAccounts)
+      .catch(() => {})
+      .finally(() => setLoadingCustomers(false));
   }, [fetchSettings, currentTenantIdentifier]);
 
   const handleAddCustomWord = () => {
@@ -285,6 +297,7 @@ export const SettingsPage: React.FC = () => {
     setSecondaryQtyEnabled(getSetting(INVENTORY_ENABLE_SECONDARY_QTY_KEY, 'false') === 'true');
     setCarriageEnabled(getSetting(TRANSACTION_ENABLE_CARRIAGE_KEY, 'false') === 'true');
     setAllowPurchaseSalePriceUpdate(getSetting(PURCHASE_ALLOW_SALE_PRICE_UPDATE_KEY, 'false') === 'true');
+    setDefaultSaleAccountId(getSetting(SALE_DEFAULT_ACCOUNT_KEY, ''));
     const supplySetting = getSetting(SUPPLY_ENABLE_KEY, '');
     const orgSupply = licenses.find((l) => l.tenantIdentifier === currentTenantIdentifier)?.hasSupplyFeature ?? false;
     setSupplyEnabled(supplySetting !== '' ? supplySetting === 'true' : orgSupply);
@@ -359,6 +372,12 @@ export const SettingsPage: React.FC = () => {
         PURCHASE_ALLOW_SALE_PRICE_UPDATE_KEY,
         allowPurchaseSalePriceUpdate ? 'true' : 'false',
         'Allow updating item sale prices and customer category rates from Purchase forms',
+        'Transaction'
+      );
+      await updateSetting(
+        SALE_DEFAULT_ACCOUNT_KEY,
+        defaultSaleAccountId || '',
+        'Default customer account automatically selected on new sales',
         'Transaction'
       );
       setInventoryLastSaved(new Date().toLocaleTimeString());
@@ -1293,6 +1312,37 @@ export const SettingsPage: React.FC = () => {
                               onChange={setAllowPurchaseSalePriceUpdate}
                               checkedChildren="Enabled"
                               unCheckedChildren="Disabled"
+                            />
+                          </Col>
+                        </Row>
+                      </div>
+
+                      <div style={{ padding: '16px 0', borderBottom: '1px solid #f1f5f9' }}>
+                        <Row align="middle" justify="space-between" gutter={[16, 12]}>
+                          <Col xs={24} md={14}>
+                            <Text strong style={{ fontSize: 15, display: 'block' }}>
+                              Default Account for Sales
+                            </Text>
+                            <Text type="secondary" style={{ fontSize: 13 }}>
+                              Select a default customer account (e.g. Walk-in Customer) to be automatically pre-selected on new Normal Sale, Wanda Sale, and POS Sale entries.
+                            </Text>
+                          </Col>
+                          <Col xs={24} md={10}>
+                            <Select
+                              showSearch
+                              allowClear
+                              loading={loadingCustomers}
+                              style={{ width: '100%' }}
+                              placeholder="None (select manually)"
+                              value={defaultSaleAccountId || undefined}
+                              onChange={(val) => setDefaultSaleAccountId(val || '')}
+                              filterOption={(input, option) =>
+                                (option?.label ?? '').toString().toLowerCase().includes(input.toLowerCase())
+                              }
+                              options={customerAccounts.map((c) => ({
+                                value: c.account,
+                                label: `${c.title} (${c.accountType || (c.account.startsWith(COA_ROOT_IDS.LIABILITIES) ? 'Vendor' : 'Customer')})`,
+                              }))}
                             />
                           </Col>
                         </Row>

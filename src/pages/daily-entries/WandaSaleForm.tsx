@@ -21,6 +21,7 @@ import { inventoryService, type Item, type ItemCustomerCategoryPriceDto } from '
 import {
   useSettingsStore,
   TRANSACTION_ENABLE_CARRIAGE_KEY,
+  SALE_DEFAULT_ACCOUNT_KEY,
   BILL_THANK_YOU_KEY,
   BILL_THANK_YOU_DEFAULT
 } from '../../stores/useSettingsStore';
@@ -28,7 +29,7 @@ import { useAppStore } from '../../stores/useAppStore';
 import { round } from '../../utils/numberUtils';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { CustomerPriceHistoryModal } from '../../components/sale/CustomerPriceHistoryModal';
-import { useGridKeyboard, selectInputOnFocus } from '../../hooks/useGridKeyboard';
+import { useGridKeyboard, closeOpenSelectDropdowns, selectInputOnFocus } from '../../hooks/useGridKeyboard';
 import { SaleReceiptModal } from '../../components/SaleReceiptModal';
 import { getItemSelectProps } from '../../utils/itemSelectOptions';
 import {
@@ -84,6 +85,13 @@ export const WandaSaleForm: React.FC = () => {
   const { isOnline } = useNetworkStatus();
 
   const [customers, setCustomers] = useState<ChartOfAccountHeadDto[]>([]);
+  const configuredDefaultSaleAccountId = getSetting(SALE_DEFAULT_ACCOUNT_KEY, '');
+  const resolvedDefaultSaleAccountId = useMemo(() => {
+    if (!configuredDefaultSaleAccountId) return null;
+    return customers.some(c => c.account === configuredDefaultSaleAccountId)
+      ? configuredDefaultSaleAccountId
+      : null;
+  }, [configuredDefaultSaleAccountId, customers]);
   const [narrations, setNarrations] = useState<NarrationDto[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [units, setUnits] = useState<{ code: string; title: string; shortTitle?: string | null }[]>([]);
@@ -223,6 +231,15 @@ export const WandaSaleForm: React.FC = () => {
     }
   }, [saleLines, activeTabId, isEdit]);
 
+  // Pre-select configured default sale account on new sale when reference data and settings are ready
+  useEffect(() => {
+    if (isEdit || (location.state as any)?.copyFrom || !resolvedDefaultSaleAccountId) return;
+    if (!form.getFieldValue('account')) {
+      form.setFieldsValue({ account: resolvedDefaultSaleAccountId });
+      setTabs(prev => prev.map(t => (t.id === activeTabId && !t.account) ? { ...t, account: resolvedDefaultSaleAccountId } : t));
+    }
+  }, [resolvedDefaultSaleAccountId, isEdit, location.state, activeTabId, form]);
+
   const handleFormValuesChange = (changedValues: any, allValues: any) => {
     if (isEdit) {
       if (changedValues.cashReceipt !== undefined) {
@@ -333,7 +350,7 @@ export const WandaSaleForm: React.FC = () => {
     const newTab: SaleTab = {
       id: newTabId,
       name: `Tab ${nextNum}`,
-      account: null,
+      account: resolvedDefaultSaleAccountId,
       narration: null,
       description: '',
       cashReceipt: 0,
@@ -347,7 +364,7 @@ export const WandaSaleForm: React.FC = () => {
     setActiveTabId(newTabId);
 
     form.resetFields();
-    form.setFieldsValue({ date: dayjs(), cashReceipt: 0, cashBack: 0 });
+    form.setFieldsValue({ date: dayjs(), account: resolvedDefaultSaleAccountId, cashReceipt: 0, cashBack: 0 });
     setSaleLines(newTab.saleLines);
     message.success(`Created Tab ${nextNum}`);
     focusCustomerSelect();
@@ -409,12 +426,12 @@ export const WandaSaleForm: React.FC = () => {
     const tabToCloseId = activeTabId;
     if (tabs.length === 1) {
       form.resetFields();
-      form.setFieldsValue({ date: dayjs(), cashReceipt: 0, cashBack: 0 });
+      form.setFieldsValue({ date: dayjs(), account: resolvedDefaultSaleAccountId, cashReceipt: 0, cashBack: 0 });
       setSaleLines([{ key: Date.now(), seq: 1, qty: 1, rate: 0, discount: 0, amount: 0, secQty: 0, secRate: 0, packQty: 0, packing: 0 }]);
       manualCashTabsRef.current[activeTabId] = false;
       setTabs(prev => prev.map(t => t.id === activeTabId ? {
         ...t,
-        account: null,
+        account: resolvedDefaultSaleAccountId,
         narration: null,
         description: '',
         cashReceipt: 0,
@@ -511,7 +528,7 @@ export const WandaSaleForm: React.FC = () => {
       } else {
         originalAccountIdRef.current = null;
         setSaleLines([{ key: Date.now(), seq: 1, qty: 1, rate: 0, discount: 0, carriage: 0, amount: 0, secQty: 0, secRate: 0, packQty: 0, packing: 0 }]);
-        form.setFieldsValue({ date: dayjs() });
+        form.setFieldsValue({ date: dayjs(), account: resolvedDefaultSaleAccountId });
       }
     }
     focusCustomerSelect();
@@ -1609,27 +1626,45 @@ export const WandaSaleForm: React.FC = () => {
             </Form.Item>
           </Col>
           <Col xs={24} sm={8} lg={6}>
-            <Form.Item label="Customer" name="account" rules={[{ required: true }]}>
-              <Select
-                ref={customerSelectRef}
-                showSearch
-                placeholder="Walk-in Customer"
-                optionFilterProp="children"
-                className="pos-customer-select"
-                prefix={<UserOutlined />}
-                onChange={handleCustomerChange}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
+            <div
+              onKeyDownCapture={(e) => {
+                if (e.key === 'Enter') {
+                  const isDropdownOpen = !!e.currentTarget.querySelector('.ant-select-open');
+                  if (!isDropdownOpen && form.getFieldValue('account')) {
                     e.preventDefault();
+                    e.stopPropagation();
+                    closeOpenSelectDropdowns();
                     narrationSelectRef.current?.focus();
                   }
-                }}
-                filterOption={(input, option) =>
-                  (option?.label ?? '').toString().toLowerCase().includes(input.toLowerCase())
                 }
-                options={customers.map(c => ({ value: c.account, label: `${c.title} (${c.accountType || (c.account.startsWith(COA_ROOT_IDS.LIABILITIES) ? 'Vendor' : 'Customer')})` }))}
-              />
-            </Form.Item>
+              }}
+            >
+              <Form.Item label="Customer" name="account" rules={[{ required: true }]}>
+                <Select
+                  ref={customerSelectRef}
+                  showSearch
+                  placeholder="Walk-in Customer"
+                  optionFilterProp="children"
+                  className="pos-customer-select"
+                  prefix={<UserOutlined />}
+                  onChange={handleCustomerChange}
+                  onSelect={(val) => {
+                    handleCustomerChange(val);
+                    closeOpenSelectDropdowns();
+                    setTimeout(() => {
+                      narrationSelectRef.current?.focus();
+                    }, 40);
+                  }}
+                  onBlur={() => {
+                    closeOpenSelectDropdowns();
+                  }}
+                  filterOption={(input, option) =>
+                    (option?.label ?? '').toString().toLowerCase().includes(input.toLowerCase())
+                  }
+                  options={customers.map(c => ({ value: c.account, label: `${c.title} (${c.accountType || (c.account.startsWith(COA_ROOT_IDS.LIABILITIES) ? 'Vendor' : 'Customer')})` }))}
+                />
+              </Form.Item>
+            </div>
           </Col>
           <Col xs={24} sm={12} lg={5}>
             <Form.Item label="Narration" name="narration">
