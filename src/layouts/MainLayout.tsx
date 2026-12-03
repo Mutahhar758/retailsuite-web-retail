@@ -32,7 +32,7 @@ import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useAppStore } from '../stores/useAppStore';
 import { usePeriodLockStore } from '../stores/usePeriodLockStore';
-import { useSettingsStore, RESTAURANT_ENABLE_KOT_KEY, RESTAURANT_ENABLE_DINE_IN_KEY, RESTAURANT_ENABLE_KDS_KEY, SUPPLY_ENABLE_KEY, MOBILE_SHOP_ENABLE_KEY, MANUFACTURING_ENABLE_KEY } from '../stores/useSettingsStore';
+import { useSettingsStore, RESTAURANT_ENABLE_KOT_KEY, RESTAURANT_ENABLE_DINE_IN_KEY, RESTAURANT_ENABLE_KDS_KEY, SUPPLY_ENABLE_KEY, MOBILE_SHOP_ENABLE_KEY, MANUFACTURING_ENABLE_KEY, ORDERS_ENABLE_KEY, JOB_ORDERS_ENABLE_KEY, JOB_ORDER_LABEL_KEY, JOB_ORDER_LABEL_DEFAULT } from '../stores/useSettingsStore';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { useOfflineStore } from '../stores/useOfflineStore';
 import { useAppUpdateStore } from '../stores/useAppUpdateStore';
@@ -146,6 +146,10 @@ export const MainLayout: React.FC = () => {
       'bank-accounts': 'Cash & Bank Accounts',
       'bom': 'Bill of Materials',
       'manufacturing': 'Manufacturing Voucher',
+      'orders': 'Orders & Jobs',
+      'sale-orders': 'Sale Orders',
+      'purchase-orders': 'Purchase Orders',
+      'job-orders': 'Job Orders',
       'company-info': 'Company Info',
     };
     
@@ -219,6 +223,11 @@ export const MainLayout: React.FC = () => {
   const hasMobileShopFeature = settingMobile !== '' ? settingMobile === 'true' : (currentOrg?.hasMobileShopFeature ?? false);
   const settingManufacturing = useSettingsStore(state => state.getSetting(MANUFACTURING_ENABLE_KEY, ''));
   const hasManufacturingFeature = settingManufacturing !== '' ? settingManufacturing === 'true' : true;
+  const settingOrders = useSettingsStore(state => state.getSetting(ORDERS_ENABLE_KEY, ''));
+  const hasOrdersFeature = settingOrders !== '' ? settingOrders === 'true' : true;
+  const settingJobOrders = useSettingsStore(state => state.getSetting(JOB_ORDERS_ENABLE_KEY, ''));
+  const hasJobOrdersFeature = settingJobOrders !== '' ? settingJobOrders === 'true' : true;
+  const jobOrderLabel = useSettingsStore(state => state.getSetting(JOB_ORDER_LABEL_KEY, JOB_ORDER_LABEL_DEFAULT)) || JOB_ORDER_LABEL_DEFAULT;
 
   const baseMenuItems = useMemo(() => [
     { 
@@ -251,6 +260,16 @@ export const MainLayout: React.FC = () => {
         hasDineInFeature ? { key: '/setup/dining-tables', label: 'Dining Tables' } : null,
       ].filter(Boolean) as any[]
     },
+    (hasOrdersFeature || hasJobOrdersFeature) ? {
+      key: '/orders',
+      icon: <ShoppingOutlined />,
+      label: 'Orders & Jobs',
+      children: [
+        hasOrdersFeature ? { key: '/orders/sale-orders', label: 'Sale Orders' } : null,
+        hasOrdersFeature ? { key: '/orders/purchase-orders', label: 'Purchase Orders' } : null,
+        hasJobOrdersFeature ? { key: '/orders/job-orders', label: `${jobOrderLabel}s` } : null,
+      ].filter(Boolean) as any[]
+    } : null,
     { 
       key: '/daily-entries', 
       icon: <AppstoreOutlined />, 
@@ -318,7 +337,7 @@ export const MainLayout: React.FC = () => {
         { key: '/reports/barcode-print', label: 'Barcode Print' },
       ].filter(Boolean) as any[]
     },
-  ].filter(Boolean) as any[], [hasManufacturingFeature, hasSupplyFeature, hasDineInFeature, hasKdsFeature, hasMobileShopFeature]);
+  ].filter(Boolean) as any[], [hasManufacturingFeature, hasSupplyFeature, hasDineInFeature, hasKdsFeature, hasMobileShopFeature, hasOrdersFeature, hasJobOrdersFeature, jobOrderLabel]);
 
   interface ShortcutItem {
     key: string;

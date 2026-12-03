@@ -51,6 +51,21 @@ export const MOBILE_SHOP_ENABLE_KEY = 'MobileShop.EnableMobileShop';
 // Manufacturing setting keys
 export const MANUFACTURING_ENABLE_KEY = 'Manufacturing.EnableManufacturing';
 
+// Orders & Job Order setting keys
+export const ORDERS_ENABLE_KEY = 'Orders.EnableOrders';
+export const JOB_ORDERS_ENABLE_KEY = 'Orders.EnableJobOrders';
+export const JOB_ORDER_LABEL_KEY = 'Orders.JobOrderLabel';
+export const JOB_ORDER_LABEL_DEFAULT = 'Job Order';
+export const JOB_ORDER_STAGES_KEY = 'Orders.JobOrderStages';
+export const DEFAULT_JOB_ORDER_STAGES = [
+  'Order Confirmed',
+  'Procurement / PO Raised',
+  'Goods Received',
+  'In Processing / QA',
+  'Ready for Delivery',
+  'Delivered',
+];
+
 // Transaction setting keys
 export const TRANSACTION_ENABLE_CARRIAGE_KEY = 'Transaction.EnableCarriage';
 export const PURCHASE_ALLOW_SALE_PRICE_UPDATE_KEY = 'Purchase.AllowSalePriceUpdate';

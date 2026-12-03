@@ -69,6 +69,7 @@ import {
 } from '../../stores/useSettingsStore';
 import { useAppStore } from '../../stores/useAppStore';
 import { PrinterSettings } from './PrinterSettings';
+import { OrdersSettingsTab } from './OrdersSettingsTab';
 import { buildEmvCoPayload, normalizeToIban, isValidIban, formatIban } from '../../utils/emvcoQr';
 import { playScanSuccessTone, playScanErrorTone } from '../../utils/scannerAudio';
 import { 
@@ -1921,6 +1922,16 @@ export const SettingsPage: React.FC = () => {
                 </Row>
               </Spin>
             )
+          },
+          {
+            key: 'orders-job-settings',
+            label: (
+              <span>
+                <AppstoreOutlined style={{ marginRight: 8 }} />
+                Orders & Job Tracking
+              </span>
+            ),
+            children: <OrdersSettingsTab />
           }
         ]}
       />

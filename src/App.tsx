@@ -98,6 +98,13 @@ import { PayrollRunWorkspace } from './pages/payroll/PayrollRunWorkspace';
 import { EmployeeLoanList } from './pages/payroll/EmployeeLoanList';
 import { SalaryStructureList } from './pages/payroll/SalaryStructureList';
 import { PayrollComponentList } from './pages/payroll/PayrollComponentList';
+import { SaleOrderList } from './pages/orders/SaleOrderList';
+import { SaleOrderForm } from './pages/orders/SaleOrderForm';
+import { PurchaseOrderList } from './pages/orders/PurchaseOrderList';
+import { PurchaseOrderForm } from './pages/orders/PurchaseOrderForm';
+import { JobOrderList } from './pages/orders/JobOrderList';
+import { JobOrderForm } from './pages/orders/JobOrderForm';
+import { JobOrderDetail } from './pages/orders/JobOrderDetail';
 import { useAppStore } from './stores/useAppStore';
 import { useAuthStore } from './stores/useAuthStore';
 import { useOfflineStore } from './stores/useOfflineStore';
@@ -229,6 +236,18 @@ function App() {
             <Route path="payroll/loans" element={<EmployeeLoanList />} />
             <Route path="payroll/structures" element={<SalaryStructureList />} />
             <Route path="payroll/components" element={<PayrollComponentList />} />
+
+            {/* Orders & Job Tracking */}
+            <Route path="orders/sale-orders" element={<SaleOrderList />} />
+            <Route path="orders/sale-orders/new" element={<SaleOrderForm />} />
+            <Route path="orders/sale-orders/:voucherNo" element={<SaleOrderForm />} />
+            <Route path="orders/purchase-orders" element={<PurchaseOrderList />} />
+            <Route path="orders/purchase-orders/new" element={<PurchaseOrderForm />} />
+            <Route path="orders/purchase-orders/:voucherNo" element={<PurchaseOrderForm />} />
+            <Route path="orders/job-orders" element={<JobOrderList />} />
+            <Route path="orders/job-orders/new" element={<JobOrderForm />} />
+            <Route path="orders/job-orders/:voucherNo" element={<JobOrderDetail />} />
+            <Route path="orders/job-orders/:voucherNo/edit" element={<JobOrderForm />} />
             
             {/* Reports */}
             <Route path="reports/account-statement" element={<AccountStatement />} />
