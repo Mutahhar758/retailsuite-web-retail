@@ -22,6 +22,7 @@ import { PurchaseSalePriceModal } from '../../components/purchases/PurchaseSaleP
 import { useSettingsStore, PURCHASE_ALLOW_SALE_PRICE_UPDATE_KEY } from '../../stores/useSettingsStore';
 import { VoucherAttachmentsDropper } from '../../components/common/VoucherAttachmentsDropper';
 import { useVoucherAttachments } from '../../hooks/useVoucherAttachments';
+import { InlineMultiPaymentSection, type PaymentEntry } from '../../components/InlineMultiPaymentSection';
 
 const { Title, Text } = Typography;
 
@@ -125,6 +126,8 @@ export const WandaPurchaseForm: React.FC = () => {
   const location = useLocation();
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
+  const [splitPayments, setSplitPayments] = useState<PaymentEntry[]>([]);
+  const [resetCounter, setResetCounter] = useState(0);
   const isSavingRef = useRef(false);
   const [items, setItems] = useState<Item[]>([]);
   const [vendors, setVendors] = useState<ChartOfAccountHeadDto[]>([]);
@@ -192,6 +195,8 @@ export const WandaPurchaseForm: React.FC = () => {
     }
     form.resetFields();
     form.setFieldsValue({ date: dayjs(), cashPaid: 0, cashBack: 0 });
+    setSplitPayments([]);
+    setResetCounter(c => c + 1);
     setPurchaseLines([{
       key: Date.now(),
       seq: 1,
@@ -233,7 +238,23 @@ export const WandaPurchaseForm: React.FC = () => {
       const loadPurchase = async () => {
         try {
           setLoading(true);
-          const details = await purchaseService.getDetail(voucherNo!);
+          const [details, payments] = await Promise.all([
+            purchaseService.getDetail(voucherNo!),
+            purchaseService.getPayments(voucherNo!).catch(() => [])
+          ]);
+          if (payments && payments.length > 0) {
+            setSplitPayments(payments.map(p => ({
+              key: String(p.seq),
+              accountId: p.accountId,
+              accountTitle: p.accountTitle,
+              amount: p.amount,
+              reference: p.reference,
+              checkNum: p.checkNum,
+              checkDate: p.checkDate
+            })));
+          } else {
+            setSplitPayments([]);
+          }
           if (details && details.length > 0) {
             const first = details[0];
             form.setFieldsValue({
@@ -434,12 +455,6 @@ export const WandaPurchaseForm: React.FC = () => {
   const cashBack = Form.useWatch('cashBack', form) || 0;
   const balance = totalAmount - cashPaid + cashBack;
 
-  useEffect(() => {
-    if (!isEdit) {
-      form.setFieldsValue({ cashPaid: totalAmount, cashBack: 0 });
-    }
-  }, [totalAmount, isEdit, form]);
-
   const handleSave = async () => {
     if (isSavingRef.current) return;
     isSavingRef.current = true;
@@ -452,12 +467,33 @@ export const WandaPurchaseForm: React.FC = () => {
         return;
       }
 
+      for (const p of splitPayments) {
+        if ((Number(p.amount) || 0) > 0) {
+          if (!p.accountId) {
+            message.error('Please select a settlement account or transfer party for every non-zero payment line.');
+            return;
+          }
+          if (p.accountId === values.account) {
+            message.error('Direct party transfer cannot target the same supplier as the purchase bill.');
+            return;
+          }
+        }
+      }
+
       setLoading(true);
       const request = {
         ...values,
         date: values.date.format('YYYY-MM-DD'),
         cashPaid: values.cashPaid || 0,
         cashBack: values.cashBack || 0,
+        payments: splitPayments.map((p, idx) => ({
+          seq: idx + 1,
+          accountId: p.accountId,
+          amount: p.amount,
+          reference: p.reference,
+          checkNum: p.checkNum,
+          checkDate: p.checkDate
+        })),
         lines: validLines.map((l, idx) => ({
           seq: idx + 1,
           itemId: l.itemId,
@@ -906,47 +942,36 @@ export const WandaPurchaseForm: React.FC = () => {
           />
         <KeyboardShortcutsBar shortcuts={[{ key: 'F1', label: 'New' }, { key: 'F2', label: 'Vendor' }, { key: 'F5', label: 'Save' }, { key: 'Ins', label: 'Add Row' }, { key: 'Enter', label: 'Next Field' }, { key: '↑↓←→', label: 'Navigate' }, { key: 'Esc', label: 'Cancel Edit' }]} />
 
-          <div className="mt-8 pt-6 border-t border-gray-100">
-            <Row gutter={24} align="bottom">
-              <Col xs={24} sm={8} lg={6}>
-                <Form.Item label="Cash Paid" name="cashPaid">
-                  <InputNumber
-                    className="purchase-cash-paid"
-                    style={{ width: '100%' }}
-                    onFocus={selectInputOnFocus}
-                    size="large"
-                    min={0}
-                    controls={false}
-                    keyboard={false}
-                    placeholder="0.00"
-                    formatter={value => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                  />
-                </Form.Item>
+        {/* Inline Multi-Account & Direct Party Transfer Settlement */}
+        <InlineMultiPaymentSection
+          type="purchase"
+          netAmount={totalAmount}
+          partyName={vendors.find(v => v.account === form.getFieldValue('account'))?.title}
+          invoicePartyAccountId={form.getFieldValue('account')}
+          payments={splitPayments}
+          isEdit={isEdit}
+          resetKey={isEdit ? `edit-${voucherNo}-${resetCounter}` : `new-${resetCounter}`}
+          onSave={() => handleSave()}
+          onChange={(updatedPayments, totalPaid, remBalance) => {
+            setSplitPayments(updatedPayments);
+            form.setFieldsValue({
+              cashPaid: totalPaid,
+              cashBack: remBalance < 0 ? Math.abs(remBalance) : 0
+            });
+          }}
+        />
+
+          <div className="mt-4 pt-4 border-t border-gray-100">
+            <Form.Item name="cashPaid" hidden><InputNumber /></Form.Item>
+            <Form.Item name="cashBack" hidden><InputNumber /></Form.Item>
+            <Row gutter={24} align="middle">
+              <Col xs={24} sm={12}>
+                <Text type="secondary">Total Lines:</Text>
+                <div className="text-xl font-bold text-gray-800">
+                  {purchaseLines.filter(l => l.itemId).length} items
+                </div>
               </Col>
-              <Col xs={24} sm={8} lg={6}>
-                <Form.Item label="Cash Back" name="cashBack">
-                  <InputNumber
-                    className="purchase-cash-back"
-                    style={{ width: '100%' }}
-                    size="large"
-                    min={0}
-                    controls={false}
-                    keyboard={false}
-                    placeholder="0.00"
-                    formatter={value => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Tab' && !e.shiftKey) {
-                        e.preventDefault();
-                        const saveBtn = document.querySelector('.purchase-save-btn') as HTMLButtonElement;
-                        if (saveBtn) {
-                          saveBtn.focus();
-                        }
-                      }
-                    }}
-                  />
-                </Form.Item>
-              </Col>
-              <Col xs={24} sm={8} lg={12}>
+              <Col xs={24} sm={12}>
                 <div className="text-right pb-6">
                   <Text type="secondary" className="uppercase text-xs tracking-widest block mb-1">Net Balance</Text>
                   <div className="flex items-center justify-end gap-3">

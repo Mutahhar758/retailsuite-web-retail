@@ -23,7 +23,9 @@ import {
   WalletOutlined,
   CheckCircleOutlined,
   ExclamationCircleOutlined,
-  DollarOutlined
+  DollarOutlined,
+  SwapOutlined,
+  UserOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { type ChartOfAccountHeadDto } from '../services/chartOfAccountService';
@@ -39,12 +41,14 @@ export interface PaymentEntry {
   reference?: string;
   checkNum?: string;
   checkDate?: string;
+  paymentMode?: 'cash_bank' | 'party_transfer';
 }
 
 interface InlineMultiPaymentSectionProps {
   type: 'sale' | 'purchase';
   netAmount: number;
   partyName?: string;
+  invoicePartyAccountId?: string;
   payments: PaymentEntry[];
   onChange: (payments: PaymentEntry[], totalPaid: number, balance: number) => void;
   onSave?: () => void;
@@ -56,6 +60,7 @@ export const InlineMultiPaymentSection: React.FC<InlineMultiPaymentSectionProps>
   type,
   netAmount,
   partyName,
+  invoicePartyAccountId,
   payments,
   onChange,
   onSave,
@@ -63,6 +68,7 @@ export const InlineMultiPaymentSection: React.FC<InlineMultiPaymentSectionProps>
   resetKey
 }) => {
   const [accounts, setAccounts] = useState<ChartOfAccountHeadDto[]>([]);
+  const [partyAccounts, setPartyAccounts] = useState<ChartOfAccountHeadDto[]>([]);
   const [loadingAccounts, setLoadingAccounts] = useState(false);
   const [accountsError, setAccountsError] = useState(false);
 
@@ -95,14 +101,18 @@ export const InlineMultiPaymentSection: React.FC<InlineMultiPaymentSectionProps>
     );
   };
 
-  // Fetch Cash & Bank accounts from Chart of Accounts
+  // Fetch Cash & Bank accounts and Party accounts (Customers + Suppliers) from Chart of Accounts
   const loadAccounts = React.useCallback(async (isMountedCheck?: () => boolean) => {
     setLoadingAccounts(true);
     setAccountsError(false);
     try {
-      const res = await offlineCacheService.getCashBankAccounts();
+      const [cbRes, partyRes] = await Promise.all([
+        offlineCacheService.getCashBankAccounts(),
+        offlineCacheService.getCustomers().catch(() => [] as ChartOfAccountHeadDto[])
+      ]);
       if (!isMountedCheck || isMountedCheck()) {
-        setAccounts(res || []);
+        setAccounts(cbRes || []);
+        setPartyAccounts(partyRes || []);
       }
     } catch {
       if (!isMountedCheck || isMountedCheck()) {
@@ -116,6 +126,45 @@ export const InlineMultiPaymentSection: React.FC<InlineMultiPaymentSectionProps>
       }
     }
   }, []);
+
+  const cashBankIdSet = useMemo(() => new Set(accounts.map(a => a.account)), [accounts]);
+
+  // Resolve effective invoice party (parent if sub-customer) to prevent self-transfer
+  const excludedPartyAccountIds = useMemo(() => {
+    const excluded = new Set<string>();
+    if (!invoicePartyAccountId) return excluded;
+    excluded.add(invoicePartyAccountId);
+    const invParty = partyAccounts.find(p => p.account === invoicePartyAccountId);
+    const rootId = invParty?.parentCustomerAccountId || invoicePartyAccountId;
+    excluded.add(rootId);
+    partyAccounts.forEach(p => {
+      if (p.parentCustomerAccountId === rootId) {
+        excluded.add(p.account);
+      }
+    });
+    return excluded;
+  }, [invoicePartyAccountId, partyAccounts]);
+
+  const selectablePartyAccounts = useMemo(
+    () => partyAccounts.filter(p => !excludedPartyAccountIds.has(p.account)),
+    [partyAccounts, excludedPartyAccountIds]
+  );
+
+  const isRowPartyTransfer = (record: PaymentEntry): boolean => {
+    if (record.paymentMode) return record.paymentMode === 'party_transfer';
+    if (record.accountId && accounts.length > 0 && !cashBankIdSet.has(record.accountId)) {
+      return true;
+    }
+    return false;
+  };
+
+  const hasSelfTransferConflict = useMemo(
+    () =>
+      payments.some(
+        p => p.accountId && (Number(p.amount) || 0) > 0 && excludedPartyAccountIds.has(p.accountId)
+      ),
+    [payments, excludedPartyAccountIds]
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -230,20 +279,28 @@ export const InlineMultiPaymentSection: React.FC<InlineMultiPaymentSectionProps>
     onChange(updatedLines, sum, bal);
   };
 
-  const handleAddLine = (customRemainder?: number, customPayments?: PaymentEntry[]) => {
+  const handleAddLine = (
+    customRemainder?: number,
+    customPayments?: PaymentEntry[],
+    mode: 'cash_bank' | 'party_transfer' = 'cash_bank'
+  ) => {
     isManualAmountRef.current = true;
     userClearedAllRef.current = false;
     const basePayments = customPayments || payments;
     const usedAccIds = new Set(basePayments.map(l => l.accountId));
-    // Default next account to a bank or petty cash not yet selected
-    const nextAcc = accounts.find(a => !usedAccIds.has(a.account)) || defaultCashAccount || accounts[0];
     const remainder = customRemainder !== undefined ? customRemainder : Math.max(0, balance);
+
+    let nextAcc: ChartOfAccountHeadDto | undefined;
+    if (mode === 'cash_bank') {
+      nextAcc = accounts.find(a => !usedAccIds.has(a.account)) || defaultCashAccount || accounts[0];
+    }
 
     const newLine: PaymentEntry = {
       key: `${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       accountId: nextAcc?.account || '',
       accountTitle: nextAcc?.title || '',
-      amount: remainder
+      amount: remainder,
+      paymentMode: mode
     };
 
     const nextPayments = [...basePayments, newLine];
@@ -283,9 +340,25 @@ export const InlineMultiPaymentSection: React.FC<InlineMultiPaymentSectionProps>
       if (line.key === key) {
         const newLine = { ...line, ...updates };
         if (updates.accountId) {
-          const accObj = accounts.find(a => a.account === updates.accountId);
+          const accObj =
+            accounts.find(a => a.account === updates.accountId) ||
+            partyAccounts.find(a => a.account === updates.accountId);
           if (accObj) {
             newLine.accountTitle = accObj.title;
+          }
+        }
+        if (updates.paymentMode) {
+          if (updates.paymentMode === 'party_transfer') {
+            if (!newLine.accountId || cashBankIdSet.has(newLine.accountId)) {
+              newLine.accountId = '';
+              newLine.accountTitle = '';
+            }
+            newLine.checkDate = undefined;
+          } else {
+            if (!newLine.accountId || !cashBankIdSet.has(newLine.accountId)) {
+              newLine.accountId = defaultCashAccount?.account || accounts[0]?.account || '';
+              newLine.accountTitle = defaultCashAccount?.title || accounts[0]?.title || '';
+            }
           }
         }
         return newLine;
@@ -359,18 +432,41 @@ export const InlineMultiPaymentSection: React.FC<InlineMultiPaymentSectionProps>
           )}
         </Space>
 
-        <Button
-          type="primary"
-          size="small"
-          icon={<PlusOutlined />}
-          onClick={() => handleAddLine()}
-          style={{ fontWeight: 600 }}
-        >
-          Add Account
-        </Button>
+        <Space size="small" wrap>
+          <Button
+            size="small"
+            icon={<SwapOutlined />}
+            onClick={() => handleAddLine(undefined, undefined, 'party_transfer')}
+            style={{
+              fontWeight: 600,
+              color: '#7c3aed',
+              borderColor: '#c4b5fd',
+              background: '#f5f3ff'
+            }}
+          >
+            Party Transfer
+          </Button>
+          <Button
+            type="primary"
+            size="small"
+            icon={<PlusOutlined />}
+            onClick={() => handleAddLine(undefined, undefined, 'cash_bank')}
+            style={{ fontWeight: 600 }}
+          >
+            Add Account
+          </Button>
+        </Space>
       </div>
 
       {/* Main Grid: Left = Payments Table, Right = Net Summary & Balance */}
+      {hasSelfTransferConflict && (
+        <Alert
+          type="error"
+          showIcon
+          message="Direct Party Transfer cannot target the same party as the invoice. Please select a different party."
+          style={{ marginBottom: 12 }}
+        />
+      )}
       {accountsError && (
         <Alert
           type="error"
@@ -413,10 +509,112 @@ export const InlineMultiPaymentSection: React.FC<InlineMultiPaymentSectionProps>
               }}
               columns={[
                 {
-                  title: 'Account (Bank / Petty Cash)',
+                  title: 'Mode',
+                  key: 'paymentMode',
+                  width: 146,
+                  render: (_: any, record: PaymentEntry) => {
+                    const isParty = isRowPartyTransfer(record);
+                    return (
+                      <Select
+                        value={isParty ? 'party_transfer' : 'cash_bank'}
+                        style={{ width: '100%' }}
+                        onChange={val =>
+                          handleUpdateLine(record.key, {
+                            paymentMode: val as 'cash_bank' | 'party_transfer'
+                          })
+                        }
+                        options={[
+                          {
+                            value: 'cash_bank',
+                            label: (
+                              <span style={{ color: '#0f766e', fontWeight: 500, fontSize: 12.5 }}>
+                                <WalletOutlined style={{ marginRight: 5 }} />
+                                Cash / Bank
+                              </span>
+                            )
+                          },
+                          {
+                            value: 'party_transfer',
+                            label: (
+                              <span style={{ color: '#7c3aed', fontWeight: 500, fontSize: 12.5 }}>
+                                <SwapOutlined style={{ marginRight: 5 }} />
+                                Party Transfer
+                              </span>
+                            )
+                          }
+                        ]}
+                      />
+                    );
+                  }
+                },
+                {
+                  title: 'Account / Party',
                   dataIndex: 'accountId',
-                  width: '42%',
+                  width: '34%',
                   render: (_: any, record: PaymentEntry, index: number) => {
+                    const isParty = isRowPartyTransfer(record);
+                    const isConflict =
+                      Boolean(record.accountId) && excludedPartyAccountIds.has(record.accountId);
+
+                    if (isParty) {
+                      return (
+                        <Select
+                          showSearch
+                          status={isConflict ? 'error' : undefined}
+                          loading={loadingAccounts}
+                          className={`payment-account-select payment-account-select-${index}`}
+                          value={record.accountId || undefined}
+                          placeholder={
+                            type === 'sale'
+                              ? 'Select receiving party...'
+                              : 'Select paying party...'
+                          }
+                          style={{ width: '100%' }}
+                          filterOption={(input, option) =>
+                            String(option?.label || '')
+                              .toLowerCase()
+                              .includes(input.toLowerCase())
+                          }
+                          onChange={val => handleUpdateLine(record.key, { accountId: val })}
+                          onInputKeyDown={e => {
+                            if (e.key === 'Enter') {
+                              setTimeout(() => {
+                                const amtInput = document.querySelector<HTMLInputElement>(
+                                  `.payment-amount-input-${index} input`
+                                );
+                                if (amtInput) {
+                                  amtInput.focus();
+                                  amtInput.select?.();
+                                }
+                              }, 50);
+                            }
+                          }}
+                        >
+                          {selectablePartyAccounts.map(acc => {
+                            const isVendor = acc.accountType?.toLowerCase() === 'vendor';
+                            return (
+                              <Select.Option
+                                key={acc.account}
+                                value={acc.account}
+                                label={`${acc.title} ${acc.account} ${acc.accountType || ''}`}
+                              >
+                                <Space size={6}>
+                                  <Tag
+                                    color={isVendor ? 'orange' : 'purple'}
+                                    icon={<UserOutlined />}
+                                    style={{ margin: 0 }}
+                                  >
+                                    {isVendor ? 'Vendor' : 'Customer'}
+                                  </Tag>
+                                  <span style={{ fontWeight: 500 }}>{acc.title}</span>
+                                </Space>
+                              </Select.Option>
+                            );
+                          })}
+                        </Select>
+                      );
+                    }
+
                     return (
                       <Select
                         showSearch
@@ -467,7 +665,7 @@ export const InlineMultiPaymentSection: React.FC<InlineMultiPaymentSectionProps>
                 {
                   title: 'Amount (Rs.)',
                   dataIndex: 'amount',
-                  width: '28%',
+                  width: '22%',
                   render: (_: any, record: PaymentEntry, index: number) => (
                     <Space size={4} style={{ width: '100%' }}>
                       <InputNumber
@@ -478,7 +676,7 @@ export const InlineMultiPaymentSection: React.FC<InlineMultiPaymentSectionProps>
                         controls={false}
                         formatter={v => (v !== undefined && v !== null ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '')}
                         parser={v => Number(v?.replace(/,/g, '') || 0)}
-                        style={{ width: 140, fontWeight: 'bold', fontSize: 14 }}
+                        style={{ width: 125, fontWeight: 'bold', fontSize: 14 }}
                         onChange={val => handleUpdateLine(record.key, { amount: Number(val) || 0 })}
                         onFocus={e => (e.target as HTMLInputElement)?.select?.()}
                         onKeyDown={e => {
@@ -534,13 +732,20 @@ export const InlineMultiPaymentSection: React.FC<InlineMultiPaymentSectionProps>
                   title: 'Reference / Cheque Details',
                   dataIndex: 'reference',
                   render: (_: any, record: PaymentEntry) => {
-                    const accObj = accounts.find(a => a.account === record.accountId);
+                    const isParty = isRowPartyTransfer(record);
+                    const accObj = !isParty ? accounts.find(a => a.account === record.accountId) : undefined;
                     const isBank = accObj ? isBankAccount(accObj.title) : false;
 
                     return (
                       <Space direction="vertical" size={2} style={{ width: '100%' }}>
                         <Input
-                          placeholder={isBank ? 'Trx ID / Cheque #' : 'Slip # / Note'}
+                          placeholder={
+                            isParty
+                              ? 'Transfer note / slip # (optional)'
+                              : isBank
+                                ? 'Trx ID / Cheque #'
+                                : 'Slip # / Note'
+                          }
                           value={record.reference || record.checkNum}
                           onChange={e => {
                             handleUpdateLine(record.key, {
@@ -548,9 +753,8 @@ export const InlineMultiPaymentSection: React.FC<InlineMultiPaymentSectionProps>
                               checkNum: e.target.value
                             });
                           }}
-                          size="small"
                         />
-                        {isBank && (
+                        {isBank && !isParty && (
                           <DatePicker
                             size="small"
                             placeholder="Cheque / Trx Date"

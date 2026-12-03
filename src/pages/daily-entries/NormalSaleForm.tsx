@@ -1319,6 +1319,19 @@ export const NormalSaleForm: React.FC = () => {
         }
       }
 
+      for (const p of splitPayments) {
+        if ((Number(p.amount) || 0) > 0) {
+          if (!p.accountId) {
+            message.error('Please select a settlement account or transfer party for every non-zero payment line.');
+            return;
+          }
+          if (p.accountId === values.account) {
+            message.error('Direct party transfer cannot target the same customer as the sale invoice.');
+            return;
+          }
+        }
+      }
+
       const receiptDraft = buildReceiptData();
       setLoading(true);
       const request = {
@@ -2202,6 +2215,7 @@ export const NormalSaleForm: React.FC = () => {
           type="sale"
           netAmount={totalAmount}
           partyName={customers.find(c => c.account === form.getFieldValue('account'))?.title}
+          invoicePartyAccountId={form.getFieldValue('account')}
           payments={splitPayments}
           isEdit={isEdit}
           resetKey={isEdit ? `edit-${voucherNo}-${resetCounter}` : `tab-${activeTabId}-${resetCounter}`}

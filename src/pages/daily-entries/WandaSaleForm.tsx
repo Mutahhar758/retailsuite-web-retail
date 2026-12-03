@@ -29,7 +29,7 @@ import { useAppStore } from '../../stores/useAppStore';
 import { round } from '../../utils/numberUtils';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { CustomerPriceHistoryModal } from '../../components/sale/CustomerPriceHistoryModal';
-import { useGridKeyboard, closeOpenSelectDropdowns, selectInputOnFocus } from '../../hooks/useGridKeyboard';
+import { useGridKeyboard, closeOpenSelectDropdowns } from '../../hooks/useGridKeyboard';
 import { SaleReceiptModal } from '../../components/SaleReceiptModal';
 import { getItemSelectProps } from '../../utils/itemSelectOptions';
 import {
@@ -40,6 +40,7 @@ import {
 import { resolveDefaultPrintBehavior, type PrintAction } from '../../utils/printRuleUtils';
 import { VoucherAttachmentsDropper } from '../../components/common/VoucherAttachmentsDropper';
 import { useVoucherAttachments } from '../../hooks/useVoucherAttachments';
+import { InlineMultiPaymentSection, type PaymentEntry } from '../../components/InlineMultiPaymentSection';
 
 const { Title, Text } = Typography;
 
@@ -53,6 +54,7 @@ interface SaleTab {
   cashBack: number;
   date: any;
   saleLines: any[];
+  splitPayments: PaymentEntry[];
   isManualCash?: boolean;
 }
 
@@ -81,6 +83,8 @@ export const WandaSaleForm: React.FC = () => {
   const customerSelectRef = useRef<any>(null);
   const narrationSelectRef = useRef<any>(null);
   const [loading, setLoading] = useState(false);
+  const [splitPayments, setSplitPayments] = useState<PaymentEntry[]>([]);
+  const [resetCounter, setResetCounter] = useState(0);
   const isSavingRef = useRef(false);
   const { isOnline } = useNetworkStatus();
 
@@ -214,6 +218,7 @@ export const WandaSaleForm: React.FC = () => {
       cashBack: 0,
       date: dayjs(),
       saleLines: [{ key: Date.now(), seq: 1, qty: 1, rate: 0, discount: 0, carriage: 0, amount: 0, secQty: 0, secRate: 0, packQty: 0, packing: 0 }],
+      splitPayments: [],
       isManualCash: false
     }];
   });
@@ -296,6 +301,7 @@ export const WandaSaleForm: React.FC = () => {
           cashBack: currentValues.cashBack || 0,
           date: currentValues.date || dayjs(),
           saleLines: saleLines,
+          splitPayments: splitPayments,
           isManualCash: manualCashTabsRef.current[activeTabId] ?? false
         };
       }
@@ -316,6 +322,7 @@ export const WandaSaleForm: React.FC = () => {
         cashBack: targetTab.cashBack
       });
       setSaleLines(targetTab.saleLines);
+      setSplitPayments(targetTab.splitPayments || []);
       focusCustomerSelect();
     }
   };
@@ -334,6 +341,7 @@ export const WandaSaleForm: React.FC = () => {
           cashBack: currentValues.cashBack || 0,
           date: currentValues.date || dayjs(),
           saleLines: saleLines,
+          splitPayments: splitPayments,
           isManualCash: manualCashTabsRef.current[activeTabId] ?? false
         };
       }
@@ -357,6 +365,7 @@ export const WandaSaleForm: React.FC = () => {
       cashBack: 0,
       date: dayjs(),
       saleLines: [{ key: Date.now(), seq: 1, qty: 1, rate: 0, discount: 0, amount: 0, secQty: 0, secRate: 0, packQty: 0, packing: 0 }],
+      splitPayments: [],
       isManualCash: false
     };
 
@@ -366,6 +375,7 @@ export const WandaSaleForm: React.FC = () => {
     form.resetFields();
     form.setFieldsValue({ date: dayjs(), account: resolvedDefaultSaleAccountId, cashReceipt: 0, cashBack: 0 });
     setSaleLines(newTab.saleLines);
+    setSplitPayments([]);
     message.success(`Created Tab ${nextNum}`);
     focusCustomerSelect();
   };
@@ -401,6 +411,7 @@ export const WandaSaleForm: React.FC = () => {
           cashBack: nextTab.cashBack
         });
         setSaleLines(nextTab.saleLines);
+        setSplitPayments(nextTab.splitPayments || []);
       }
       message.info(`Closed ${targetTab.name}`);
     };
@@ -428,6 +439,8 @@ export const WandaSaleForm: React.FC = () => {
       form.resetFields();
       form.setFieldsValue({ date: dayjs(), account: resolvedDefaultSaleAccountId, cashReceipt: 0, cashBack: 0 });
       setSaleLines([{ key: Date.now(), seq: 1, qty: 1, rate: 0, discount: 0, amount: 0, secQty: 0, secRate: 0, packQty: 0, packing: 0 }]);
+      setSplitPayments([]);
+      setResetCounter(c => c + 1);
       manualCashTabsRef.current[activeTabId] = false;
       setTabs(prev => prev.map(t => t.id === activeTabId ? {
         ...t,
@@ -438,6 +451,7 @@ export const WandaSaleForm: React.FC = () => {
         cashBack: 0,
         date: dayjs(),
         saleLines: [{ key: Date.now(), seq: 1, qty: 1, rate: 0, discount: 0, amount: 0, secQty: 0, secRate: 0, packQty: 0, packing: 0 }],
+        splitPayments: [],
         isManualCash: false
       } : t));
       focusCustomerSelect();
@@ -461,6 +475,7 @@ export const WandaSaleForm: React.FC = () => {
         cashBack: nextTab.cashBack
       });
       setSaleLines(nextTab.saleLines);
+      setSplitPayments(nextTab.splitPayments || []);
       message.info("Closed completed sale tab");
       focusCustomerSelect();
     }
@@ -620,7 +635,23 @@ export const WandaSaleForm: React.FC = () => {
   const fetchDetail = async () => {
     setLoading(true);
     try {
-      const details = await saleService.getDetail(voucherNo!);
+      const [details, payments] = await Promise.all([
+        saleService.getDetail(voucherNo!),
+        saleService.getPayments(voucherNo!).catch(() => [])
+      ]);
+      if (payments && payments.length > 0) {
+        setSplitPayments(payments.map(p => ({
+          key: String(p.seq),
+          accountId: p.accountId,
+          accountTitle: p.accountTitle,
+          amount: p.amount,
+          reference: p.reference,
+          checkNum: p.checkNum,
+          checkDate: p.checkDate
+        })));
+      } else {
+        setSplitPayments([]);
+      }
       if (details.length > 0) {
         const first = details[0];
         originalAccountIdRef.current = first.accountId ? String(first.accountId) : null;
@@ -983,6 +1014,19 @@ export const WandaSaleForm: React.FC = () => {
         return;
       }
 
+      for (const p of splitPayments) {
+        if ((Number(p.amount) || 0) > 0) {
+          if (!p.accountId) {
+            message.error('Please select a settlement account or transfer party for every non-zero payment line.');
+            return;
+          }
+          if (p.accountId === values.account) {
+            message.error('Direct party transfer cannot target the same customer as the sale invoice.');
+            return;
+          }
+        }
+      }
+
       const receiptDraft = buildReceiptData();
       setLoading(true);
       const request = {
@@ -990,6 +1034,14 @@ export const WandaSaleForm: React.FC = () => {
         date: values.date.format('YYYY-MM-DD'),
         cashReceipt: values.cashReceipt || 0,
         cashBack: values.cashBack || 0,
+        payments: splitPayments.map((p, idx) => ({
+          seq: idx + 1,
+          accountId: p.accountId,
+          amount: p.amount,
+          reference: p.reference,
+          checkNum: p.checkNum,
+          checkDate: p.checkDate
+        })),
         lines: validLines.map((l, idx) => {
           const item = items.find(i => i.id === l.itemId);
           return {
@@ -1713,9 +1765,40 @@ export const WandaSaleForm: React.FC = () => {
         />
         <KeyboardShortcutsBar shortcuts={[{ key: 'F1', label: 'New Tab' }, { key: 'F2', label: 'Customer' }, { key: 'F3', label: 'Barcode' }, { key: 'Alt+P / F12', label: 'Save & Print' }, { key: 'Alt+S / F5', label: 'Save Only' }, { key: 'Ins', label: 'Add Row' }, { key: 'Enter', label: 'Next Field' }, { key: '↑↓←→', label: 'Navigate' }, { key: 'Esc', label: 'Cancel Edit' }]} />
 
-        <div style={{ marginTop: 24, padding: 16, backgroundColor: '#f8fafc', borderRadius: 8 }}>
+        {/* Inline Multi-Account & Direct Party Transfer Settlement */}
+        <InlineMultiPaymentSection
+          type="sale"
+          netAmount={totalAmount}
+          partyName={customers.find(c => c.account === selectedAccount)?.title}
+          invoicePartyAccountId={selectedAccount}
+          payments={splitPayments}
+          isEdit={isEdit}
+          resetKey={isEdit ? `edit-${voucherNo}-${resetCounter}` : `tab-${activeTabId}-${resetCounter}`}
+          onSave={handleSave}
+          onChange={(updatedPayments, totalPaid, remBalance) => {
+            setSplitPayments(updatedPayments);
+            manualCashTabsRef.current[activeTabId] = true;
+            const newCashBack = remBalance < 0 ? Math.abs(remBalance) : 0;
+            form.setFieldsValue({
+              cashReceipt: totalPaid,
+              cashBack: newCashBack
+            });
+            if (!isEdit && activeTabId) {
+              setTabs(prev => prev.map(t => t.id === activeTabId ? {
+                ...t,
+                splitPayments: updatedPayments,
+                cashReceipt: totalPaid,
+                cashBack: newCashBack
+              } : t));
+            }
+          }}
+        />
+
+        <div style={{ marginTop: 16, padding: '12px 16px', backgroundColor: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+          <Form.Item name="cashReceipt" hidden><InputNumber /></Form.Item>
+          <Form.Item name="cashBack" hidden><InputNumber /></Form.Item>
           <Row gutter={24} align="middle">
-            <Col xs={24} md={8}>
+            <Col xs={12}>
               <div style={{ textAlign: 'left' }}>
                 <Text type="secondary">Total Items:</Text>
                 <Title level={4} style={{ margin: 0 }}>
@@ -1723,50 +1806,7 @@ export const WandaSaleForm: React.FC = () => {
                 </Title>
               </div>
             </Col>
-            <Col xs={24} md={8}>
-              <Row gutter={8}>
-                <Col span={12}>
-                  <Form.Item label="Cash Tendered (Rs.)" name="cashReceipt" style={{ marginBottom: 0 }}>
-                    <InputNumber
-                      className="pos-cash-receipt"
-                      style={{ width: '100%', fontSize: 16, fontWeight: 'bold' }}
-                      min={0}
-                      controls={false}
-                      keyboard={false}
-                      precision={2}
-                      formatter={value => (value !== undefined && value !== null) ? `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : ''}
-                      parser={value => value?.replace(/\$\s?|(,*)/g, '') as any}
-                      onFocus={selectInputOnFocus}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleSave();
-                        }
-                      }}
-                    />
-                  </Form.Item>
-                </Col>
-                <Col span={12}>
-                  <Form.Item label="Change Due (Rs.)" name="cashBack" style={{ marginBottom: 0 }}>
-                    <InputNumber
-                      style={{
-                        width: '100%',
-                        fontSize: 16,
-                        fontWeight: 'bold',
-                        color: cashBack > 0 ? '#10b981' : undefined
-                      }}
-                      min={0}
-                      controls={false}
-                      keyboard={false}
-                      precision={2}
-                      readOnly
-                      formatter={value => (value !== undefined && value !== null) ? `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : ''}
-                    />
-                  </Form.Item>
-                </Col>
-              </Row>
-            </Col>
-            <Col xs={24} md={8}>
+            <Col xs={12}>
               <div style={{ textAlign: 'right' }}>
                 <Text type="secondary">Net Total Bill</Text>
                 <Title level={2} style={{ margin: 0, color: '#0ea5e9' }}>
