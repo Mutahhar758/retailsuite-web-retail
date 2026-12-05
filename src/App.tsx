@@ -53,6 +53,8 @@ import { PurchaseSupplyComparisonReport } from './pages/reports/PurchaseSupplyCo
 import { CustomerBalanceRecoveryReport } from './pages/reports/CustomerBalanceRecoveryReport';
 import { ProfitByCustomer } from './pages/reports/ProfitByCustomer';
 import { ProfitByItem } from './pages/reports/ProfitByItem';
+import { SaleSummary } from './pages/reports/SaleSummary';
+import { PurchaseSummary } from './pages/reports/PurchaseSummary';
 import { BarcodePrint } from './pages/reports/BarcodePrint';
 import { NarrationList } from './pages/setup/NarrationList';
 import { UnitList } from './pages/setup/UnitList';
@@ -264,6 +266,8 @@ function App() {
             <Route path="reports/customer-balance-recovery" element={<CustomerBalanceRecoveryReport />} />
             <Route path="reports/profit-by-customer" element={<ProfitByCustomer />} />
             <Route path="reports/profit-by-item" element={<ProfitByItem />} />
+            <Route path="reports/sale-summary" element={<SaleSummary />} />
+            <Route path="reports/purchase-summary" element={<PurchaseSummary />} />
             <Route path="reports/barcode-print" element={<BarcodePrint />} />
             <Route path="reports/manufacturing" element={<ManufacturingReport />} />
             <Route path="profile" element={<Profile />} />

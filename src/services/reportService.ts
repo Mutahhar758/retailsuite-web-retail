@@ -483,6 +483,32 @@ export const reportService = {
     return response.data as Blob;
   },
 
+  async getSaleSummary(params: { fromDate: string; toDate: string; groupBy?: 'day' | 'month'; customerAccount?: string }) {
+    const response = await api.get('/api/reports/sale-summary', { params });
+    return response.data.body as SaleSummaryResponse;
+  },
+
+  async getSaleSummaryPdf(params: { fromDate: string; toDate: string; groupBy?: 'day' | 'month'; customerAccount?: string }): Promise<Blob> {
+    const response = await api.get('/api/reports/sale-summary/pdf', {
+      params,
+      responseType: 'blob'
+    });
+    return response.data as Blob;
+  },
+
+  async getPurchaseSummary(params: { fromDate: string; toDate: string; groupBy?: 'day' | 'month'; vendorAccount?: string }) {
+    const response = await api.get('/api/reports/purchase-summary', { params });
+    return response.data.body as PurchaseSummaryResponse;
+  },
+
+  async getPurchaseSummaryPdf(params: { fromDate: string; toDate: string; groupBy?: 'day' | 'month'; vendorAccount?: string }): Promise<Blob> {
+    const response = await api.get('/api/reports/purchase-summary/pdf', {
+      params,
+      responseType: 'blob'
+    });
+    return response.data as Blob;
+  },
+
   async getBarcodeLabelsPdf(data: BarcodePrintRequest): Promise<Blob> {
     const response = await api.post('/api/reports/barcode/pdf', data, {
       responseType: 'blob'
@@ -629,6 +655,78 @@ export interface ProfitByItemResponse {
   totalQtySold: number;
   itemCount: number;
   lines: ProfitByItemLine[];
+}
+
+export interface SaleSummaryLine {
+  periodKey: string;
+  periodLabel: string;
+  periodDate: string;
+  invoiceCount: number;
+  returnCount: number;
+  salesQty: number;
+  returnQty: number;
+  netQty: number;
+  grossSales: number;
+  discount: number;
+  returnAmount: number;
+  netSales: number;
+  cashReceived: number;
+  creditBalance: number;
+}
+
+export interface SaleSummaryResponse {
+  fromDate: string;
+  toDate: string;
+  groupBy: 'day' | 'month';
+  totalInvoices: number;
+  totalReturnInvoices: number;
+  totalQty: number;
+  totalReturnQty: number;
+  netQty: number;
+  totalGrossSales: number;
+  totalDiscount: number;
+  totalReturnAmount: number;
+  totalNetSales: number;
+  totalCashReceived: number;
+  totalCreditBalance: number;
+  periodCount: number;
+  lines: SaleSummaryLine[];
+}
+
+export interface PurchaseSummaryLine {
+  periodKey: string;
+  periodLabel: string;
+  periodDate: string;
+  invoiceCount: number;
+  returnCount: number;
+  purchaseQty: number;
+  returnQty: number;
+  netQty: number;
+  grossPurchases: number;
+  discount: number;
+  returnAmount: number;
+  netPurchases: number;
+  cashPaid: number;
+  creditBalance: number;
+}
+
+export interface PurchaseSummaryResponse {
+  fromDate: string;
+  toDate: string;
+  groupBy: 'day' | 'month';
+  totalInvoices: number;
+  totalReturnInvoices: number;
+  totalQty: number;
+  totalReturnQty: number;
+  netQty: number;
+  totalGrossPurchases: number;
+  totalDiscount: number;
+  totalReturnAmount: number;
+  totalNetPurchases: number;
+  totalCashPaid: number;
+  totalCreditBalance: number;
+  periodCount: number;
+  lines: PurchaseSummaryLine[];
 }
 
 export interface BarcodePrintItem {
