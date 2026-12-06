@@ -254,6 +254,19 @@ export const jobOrderService = {
     return (response.data.body || response.data) as string;
   },
 
+  async createFromPurchaseOrder(purchaseOrderVNo: string, request?: {
+    title?: string;
+    customerAccountId?: string;
+    assignedToHrId?: string;
+    priority?: JobOrderPriority;
+    startDate?: string;
+    targetDeliveryDate?: string;
+    remarks?: string;
+  }) {
+    const response = await api.post(`/api/joborders/from-purchase-order/${purchaseOrderVNo}`, request || {});
+    return (response.data.body || response.data) as string;
+  },
+
   async update(voucherNo: string, request: JobOrderCreateOrUpdateRequest) {
     const response = await api.put(`/api/joborders/${voucherNo}`, request);
     return response.data.body || response.data;

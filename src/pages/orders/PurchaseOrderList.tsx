@@ -5,7 +5,7 @@ import {
 } from 'antd';
 import {
   PlusOutlined, SearchOutlined, CheckOutlined, DeleteOutlined,
-  EyeOutlined, ReloadOutlined
+  EyeOutlined, ProjectOutlined, ReloadOutlined
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs, { Dayjs } from 'dayjs';
@@ -14,6 +14,7 @@ import {
   type PurchaseOrderListItem
 } from '../../services/purchaseOrderService';
 import { getOrderStatusMeta, normalizeOrderStatus } from '../../services/saleOrderService';
+import { jobOrderService } from '../../services/jobOrderService';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useSettingsStore, JOB_ORDER_LABEL_KEY, JOB_ORDER_LABEL_DEFAULT } from '../../stores/useSettingsStore';
 import { getApiErrorMessage } from '../../utils/errorUtils';
@@ -80,6 +81,16 @@ export const PurchaseOrderList: React.FC = () => {
       fetchList();
     } catch (err: any) {
       message.error(getApiErrorMessage(err, 'Failed to delete'));
+    }
+  };
+
+  const handleCreateJob = async (voucherNo: string) => {
+    try {
+      const joVNo = await jobOrderService.createFromPurchaseOrder(voucherNo);
+      message.success(`${jobLabel} JO-${joVNo} created`);
+      navigate(`/orders/job-orders/${joVNo}`);
+    } catch (err: any) {
+      message.error(getApiErrorMessage(err, `Failed to create ${jobLabel}`));
     }
   };
 
@@ -152,12 +163,18 @@ export const PurchaseOrderList: React.FC = () => {
       title: jobLabel,
       dataIndex: 'jobOrderVNo',
       key: 'jobOrderVNo',
-      width: 115,
-      render: (joVNo?: string) =>
+      width: 120,
+      render: (joVNo?: string, record?: PurchaseOrderListItem) =>
         joVNo ? (
           <Tag color="geekblue" style={{ cursor: 'pointer' }} onClick={() => navigate(`/orders/job-orders/${joVNo}`)}>
             JO-{joVNo}
           </Tag>
+        ) : record && normalizeOrderStatus(record.status) !== 'Cancelled' ? (
+          <Tooltip title={`Create ${jobLabel} from this PO`}>
+            <Button size="small" icon={<ProjectOutlined />} onClick={() => handleCreateJob(record.voucherNo)}>
+              Track
+            </Button>
+          </Tooltip>
         ) : '-',
     },
     {

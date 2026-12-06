@@ -5,7 +5,7 @@ import {
 } from 'antd';
 import {
   PlusOutlined, DeleteOutlined, SaveOutlined, ArrowLeftOutlined,
-  CheckOutlined, InboxOutlined, DollarOutlined, PrinterOutlined, StopOutlined
+  CheckOutlined, InboxOutlined, DollarOutlined, ProjectOutlined, PrinterOutlined, StopOutlined
 } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
@@ -14,6 +14,7 @@ import {
   type PurchaseOrderDetail
 } from '../../services/purchaseOrderService';
 import { getOrderStatusMeta, normalizeOrderStatus } from '../../services/saleOrderService';
+import { jobOrderService } from '../../services/jobOrderService';
 import { chartOfAccountService, type ChartOfAccountHeadDto } from '../../services/chartOfAccountService';
 import { inventoryService, type Item } from '../../services/inventoryService';
 import { useAuthStore } from '../../stores/useAuthStore';
@@ -308,6 +309,17 @@ export const PurchaseOrderForm: React.FC = () => {
     }
   };
 
+  const handleCreateJobOrder = async () => {
+    if (!voucherNo) return;
+    try {
+      const joVNo = await jobOrderService.createFromPurchaseOrder(voucherNo);
+      message.success(`${jobLabel} JO-${joVNo} created`);
+      navigate(`/orders/job-orders/${joVNo}`);
+    } catch (err: any) {
+      message.error(getApiErrorMessage(err, `Failed to create ${jobLabel}`));
+    }
+  };
+
   const lineColumns = [
     { title: '#', width: 45, render: (_: any, __: any, idx: number) => idx + 1 },
     {
@@ -413,6 +425,11 @@ export const PurchaseOrderForm: React.FC = () => {
           {!isNew && (statusStr === 'Approved' || statusStr === 'PartiallyFulfilled') && (
             <Button type="primary" icon={<InboxOutlined />} onClick={openReceiveModal}>
               Receive Goods (Create Purchase)
+            </Button>
+          )}
+          {!isNew && !detail?.jobOrderVNo && statusStr !== 'Cancelled' && (
+            <Button icon={<ProjectOutlined />} onClick={handleCreateJobOrder}>
+              Create {jobLabel}
             </Button>
           )}
           {!isNew && statusStr !== 'Cancelled' && statusStr !== 'Closed' && (
