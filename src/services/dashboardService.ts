@@ -1,5 +1,12 @@
 import api from './api';
 
+export type TrendGranularity = 'daily' | 'monthly';
+
+export interface DashboardDateRange {
+  fromDate?: string;
+  toDate?: string;
+}
+
 export interface SalesTrendDto {
   month: string;
   sales: number;
@@ -50,38 +57,44 @@ export interface DashboardStatsDto {
 }
 
 export const dashboardService = {
-  async getStats() {
-    const response = await api.get('/api/dashboards/stats');
+  async getStats(range?: DashboardDateRange) {
+    const response = await api.get('/api/dashboards/stats', { params: range });
     return response.data.body as DashboardStatsDto;
   },
 
-  async getSalesTrend() {
-    const response = await api.get('/api/dashboards/sales-trend');
+  async getSalesTrend(range?: DashboardDateRange, granularity: TrendGranularity = 'monthly') {
+    const response = await api.get('/api/dashboards/sales-trend', {
+      params: { ...range, granularity },
+    });
     return response.data.body as SalesTrendDto[];
   },
 
-  async getCashFlowTrend() {
-    const response = await api.get('/api/dashboards/cash-flow-trend');
+  async getCashFlowTrend(range?: DashboardDateRange, granularity: TrendGranularity = 'monthly') {
+    const response = await api.get('/api/dashboards/cash-flow-trend', {
+      params: { ...range, granularity },
+    });
     return response.data.body as CashFlowTrendDto[];
   },
 
-  async getExpensesByCategory() {
-    const response = await api.get('/api/dashboards/expenses-by-category');
+  async getExpensesByCategory(range?: DashboardDateRange) {
+    const response = await api.get('/api/dashboards/expenses-by-category', { params: range });
     return response.data.body as ExpenseCategoryDto[];
   },
 
-  async getRecentExpenses() {
-    const response = await api.get('/api/dashboards/recent-expenses');
+  async getRecentExpenses(range?: DashboardDateRange) {
+    const response = await api.get('/api/dashboards/recent-expenses', { params: range });
     return response.data.body as RecentExpenseDto[];
   },
 
-  async getStockStatus() {
-    const response = await api.get('/api/dashboards/stock-status');
+  async getStockStatus(toDate?: string) {
+    const response = await api.get('/api/dashboards/stock-status', {
+      params: toDate ? { toDate } : undefined,
+    });
     return response.data.body as StockStatusDto[];
   },
 
-  async getRecentPayments() {
-    const response = await api.get('/api/dashboards/recent-payments');
+  async getRecentPayments(range?: DashboardDateRange) {
+    const response = await api.get('/api/dashboards/recent-payments', { params: range });
     return response.data.body as RecentPaymentDto[];
   },
 };

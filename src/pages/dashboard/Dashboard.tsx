@@ -1,25 +1,31 @@
-import React, { useEffect, useState } from 'react';
-import { Row, Col, Card, Typography, Table, Tag, Spin, message } from 'antd';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Row, Col, Card, Typography, Table, Tag, Spin, message, DatePicker, Segmented } from 'antd';
 import {
-  ArrowUpOutlined, ArrowDownOutlined, ShoppingCartOutlined,
-  BankOutlined, WalletOutlined, AppstoreOutlined
+  ShoppingCartOutlined,
+  BankOutlined,
+  WalletOutlined,
+  AppstoreOutlined,
 } from '@ant-design/icons';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend, BarChart, Bar
 } from 'recharts';
-import type { 
-  DashboardStatsDto, 
-  SalesTrendDto, 
-  CashFlowTrendDto, 
-  ExpenseCategoryDto, 
-  RecentExpenseDto, 
-  StockStatusDto, 
-  RecentPaymentDto 
+import dayjs, { Dayjs } from 'dayjs';
+import type {
+  DashboardStatsDto,
+  SalesTrendDto,
+  CashFlowTrendDto,
+  ExpenseCategoryDto,
+  RecentExpenseDto,
+  StockStatusDto,
+  RecentPaymentDto,
+  TrendGranularity,
 } from '../../services/dashboardService';
 import { dashboardService } from '../../services/dashboardService';
 
 const { Title, Text } = Typography;
+const { RangePicker } = DatePicker;
 
 const COLORS = ['#16a34a', '#1677ff', '#faad14', '#f5222d', '#722ed1'];
 
@@ -29,7 +35,7 @@ const paymentColumns = [
   { title: 'Date', dataIndex: 'date', key: 'date' },
   { title: 'Party', dataIndex: 'party', key: 'party' },
   {
-    title: 'Amount', dataIndex: 'amount', key: 'amount', render: (a: number, r: any) => (
+    title: 'Amount', dataIndex: 'amount', key: 'amount', render: (a: number, r: RecentPaymentDto) => (
       <span className={`font-semibold ${r.type === 'In' ? 'text-green-600' : 'text-red-600'}`}>
         {r.type === 'In' ? '+' : '-'}Rs. {a.toLocaleString(undefined, { minimumFractionDigits: 2 })}
       </span>
@@ -67,36 +73,78 @@ const stockColumns = [
   },
 ];
 
-const StatCard = ({ title, value, prefix, trend, trendValue, colorClass, iconBgClass }: any) => (
-  <Card bordered={false} styles={{ body: { padding: '20px' } }} className="shadow-sm rounded-xl border border-gray-100 h-full hover:shadow-md transition-all">
-    <div className="flex justify-between items-start">
-      <div>
-        <Text type="secondary" className="text-sm font-medium block">{title}</Text>
-        <Title level={3} className="mt-1 mb-0" style={{ fontFamily: 'Calibri, sans-serif', fontWeight: 'bold', lineHeight: 1 }}>
+const formatCurrency = (val: number) =>
+  `Rs. ${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const formatAxisValue = (value: number) => {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(0)}k`;
+  return `${value}`;
+};
+
+interface StatCardProps {
+  title: string;
+  value: string;
+  subtitle?: string;
+  prefix: React.ReactNode;
+  iconColor: string;
+  iconBg: string;
+}
+
+const StatCard: React.FC<StatCardProps> = ({ title, value, subtitle, prefix, iconColor, iconBg }) => (
+  <Card
+    bordered={false}
+    styles={{ body: { padding: '18px 20px' } }}
+    style={{ borderRadius: 12, border: '1px solid #f0f0f0', height: '100%' }}
+    className="shadow-sm hover:shadow-md transition-all"
+  >
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+      <div style={{ minWidth: 0 }}>
+        <Text type="secondary" style={{ fontSize: 13, fontWeight: 500, display: 'block' }}>{title}</Text>
+        <Title
+          level={3}
+          style={{
+            marginTop: 6,
+            marginBottom: 0,
+            fontFamily: 'Calibri, sans-serif',
+            fontWeight: 700,
+            lineHeight: 1.15,
+            whiteSpace: 'nowrap',
+          }}
+        >
           {value}
         </Title>
+        {subtitle && (
+          <Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 6 }}>
+            {subtitle}
+          </Text>
+        )}
       </div>
-      <div className={`p-3 rounded-full ${iconBgClass} ${colorClass} flex items-center justify-center text-xl`}>
+      <div
+        style={{
+          width: 44,
+          height: 44,
+          borderRadius: '50%',
+          backgroundColor: iconBg,
+          color: iconColor,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: 20,
+          flexShrink: 0,
+        }}
+      >
         {prefix}
       </div>
     </div>
-    {(trend || trendValue) && (
-      <div className="mt-3 flex items-center text-sm">
-        {trend ? (
-          <span className={`flex items-center font-semibold ${trend === 'up' ? 'text-green-500' : 'text-red-500'}`}>
-            {trend === 'up' ? <ArrowUpOutlined className="mr-1" /> : <ArrowDownOutlined className="mr-1" />}
-            {trendValue}
-          </span>
-        ) : (
-          <span className="flex items-center font-semibold">{trendValue}</span>
-        )}
-        <span className="text-gray-400 ml-2">vs last month</span>
-      </div>
-    )}
   </Card>
 );
 
 export const Dashboard: React.FC = () => {
+  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs]>([dayjs().startOf('month'), dayjs()]);
+  const [salesGranularity, setSalesGranularity] = useState<TrendGranularity>('daily');
+  const [cashFlowGranularity, setCashFlowGranularity] = useState<TrendGranularity>('monthly');
+
   const [stats, setStats] = useState<DashboardStatsDto | null>(null);
   const [salesTrend, setSalesTrend] = useState<SalesTrendDto[]>([]);
   const [cashFlowTrend, setCashFlowTrend] = useState<CashFlowTrendDto[]>([]);
@@ -111,72 +159,166 @@ export const Dashboard: React.FC = () => {
     cashFlowTrend: true,
     expenses: true,
     stock: true,
-    payments: true
+    payments: true,
   });
 
-  const cardClass = "shadow-sm border border-gray-200 h-full hover:shadow-md transition-shadow rounded-xl";
+  const fromDateStr = dateRange[0].format('YYYY-MM-DD');
+  const toDateStr = dateRange[1].format('YYYY-MM-DD');
+
+  const periodLabel = useMemo(() => {
+    if (fromDateStr === toDateStr) {
+      return dateRange[0].format('DD MMM YYYY');
+    }
+    return `${dateRange[0].format('DD MMM')} - ${dateRange[1].format('DD MMM YYYY')}`;
+  }, [dateRange, fromDateStr, toDateStr]);
+
+  const rangePresets: { label: string; value: [Dayjs, Dayjs] }[] = useMemo(
+    () => [
+      { label: 'Today', value: [dayjs(), dayjs()] },
+      { label: 'Yesterday', value: [dayjs().subtract(1, 'day'), dayjs().subtract(1, 'day')] },
+      { label: 'Last 7 Days', value: [dayjs().subtract(6, 'day'), dayjs()] },
+      { label: 'This Month', value: [dayjs().startOf('month'), dayjs()] },
+      { label: 'Last 30 Days', value: [dayjs().subtract(29, 'day'), dayjs()] },
+      { label: 'Last Month', value: [dayjs().subtract(1, 'month').startOf('month'), dayjs().subtract(1, 'month').endOf('month')] },
+      { label: 'This Year', value: [dayjs().startOf('year'), dayjs()] },
+    ],
+    []
+  );
+
+  const cardClass = 'shadow-sm border border-gray-200 h-full hover:shadow-md transition-shadow rounded-xl';
+
+  // Fetch non-granularity widgets whenever date range changes
+  useEffect(() => {
+    const range = { fromDate: fromDateStr, toDate: toDateStr };
+    setLoading(prev => ({
+      ...prev,
+      stats: true,
+      expenses: true,
+      stock: true,
+      payments: true,
+    }));
+
+    dashboardService
+      .getStats(range)
+      .then(setStats)
+      .catch(() => message.error('Failed to load stats'))
+      .finally(() => setLoading(prev => ({ ...prev, stats: false })));
+
+    dashboardService
+      .getExpensesByCategory(range)
+      .then(setExpensesByCategory)
+      .catch(() => message.error('Failed to load expense categories'))
+      .finally(() => setLoading(prev => ({ ...prev, expenses: false })));
+
+    dashboardService
+      .getRecentExpenses(range)
+      .then(setRecentExpenses)
+      .catch(() => message.error('Failed to load recent expenses'));
+
+    dashboardService
+      .getStockStatus(toDateStr)
+      .then(setStockStatus)
+      .catch(() => message.error('Failed to load stock status'))
+      .finally(() => setLoading(prev => ({ ...prev, stock: false })));
+
+    dashboardService
+      .getRecentPayments(range)
+      .then(setRecentPayments)
+      .catch(() => message.error('Failed to load recent transactions'))
+      .finally(() => setLoading(prev => ({ ...prev, payments: false })));
+  }, [fromDateStr, toDateStr]);
+
+  // Fetch sales trend when date range or sales granularity changes
+  useEffect(() => {
+    const range = { fromDate: fromDateStr, toDate: toDateStr };
+    setLoading(prev => ({ ...prev, salesTrend: true }));
+
+    dashboardService
+      .getSalesTrend(range, salesGranularity)
+      .then(setSalesTrend)
+      .catch(() => message.error('Failed to load sales trend'))
+      .finally(() => setLoading(prev => ({ ...prev, salesTrend: false })));
+  }, [fromDateStr, toDateStr, salesGranularity]);
+
+  // Fetch cash & bank flow trend when date range or cash flow granularity changes
+  useEffect(() => {
+    const range = { fromDate: fromDateStr, toDate: toDateStr };
+    setLoading(prev => ({ ...prev, cashFlowTrend: true }));
+
+    dashboardService
+      .getCashFlowTrend(range, cashFlowGranularity)
+      .then(setCashFlowTrend)
+      .catch(() => message.error('Failed to load cash & bank flow trend'))
+      .finally(() => setLoading(prev => ({ ...prev, cashFlowTrend: false })));
+  }, [fromDateStr, toDateStr, cashFlowGranularity]);
+
+  const handleRangeChange = (dates: null | [Dayjs | null, Dayjs | null]) => {
+    if (dates && dates[0] && dates[1]) {
+      setDateRange([dates[0], dates[1]]);
+    }
+  };
+
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
-    // Fetch stats
-    dashboardService.getStats().then(setStats).catch(() => message.error('Failed to load stats')).finally(() => setLoading(prev => ({ ...prev, stats: false })));
-    
-    // Fetch sales trend
-    dashboardService.getSalesTrend().then(setSalesTrend).catch(() => message.error('Failed to load sales trend')).finally(() => setLoading(prev => ({ ...prev, salesTrend: false })));
-    
-    // Fetch cash flow trend
-    dashboardService.getCashFlowTrend().then(setCashFlowTrend).catch(() => message.error('Failed to load cash flow trend')).finally(() => setLoading(prev => ({ ...prev, cashFlowTrend: false })));
-    
-    // Fetch expenses
-    dashboardService.getExpensesByCategory().then(setExpensesByCategory).catch(() => message.error('Failed to load expense categories')).finally(() => setLoading(prev => ({ ...prev, expenses: false })));
-    dashboardService.getRecentExpenses().then(setRecentExpenses).catch(() => message.error('Failed to load recent expenses'));
-    
-    // Fetch stock
-    dashboardService.getStockStatus().then(setStockStatus).catch(() => message.error('Failed to load stock status')).finally(() => setLoading(prev => ({ ...prev, stock: false })));
-    
-    // Fetch payments
-    dashboardService.getRecentPayments().then(setRecentPayments).catch(() => message.error('Failed to load recent transactions')).finally(() => setLoading(prev => ({ ...prev, payments: false })));
+    setHeaderSlot(document.getElementById('page-header-extra'));
   }, []);
 
+  const rangePickerNode = (
+    <RangePicker
+      value={dateRange}
+      onChange={handleRangeChange}
+      presets={rangePresets}
+      format="DD MMM YYYY"
+      allowClear={false}
+      size="middle"
+      style={{ borderRadius: 8, height: 36 }}
+    />
+  );
+
   return (
-    <div className="pb-8 animate-in fade-in duration-500">
+    <div style={{ paddingBottom: 32 }}>
+      {headerSlot ? createPortal(rangePickerNode, headerSlot) : (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+          {rangePickerNode}
+        </div>
+      )}
+
       {/* --- ROW 1: KEY STATS --- */}
-      <Row gutter={[16, 16]} className="mb-4">
+      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={24} sm={12} lg={6}>
           <Spin spinning={loading.stats}>
             <StatCard
-              title="Total Sales (MTD)"
-              value={stats ? `Rs. ${stats.totalSalesMTD.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : 'Rs. 0.00'}
+              title="Total Sales"
+              value={stats ? formatCurrency(stats.totalSalesMTD) : 'Rs. 0.00'}
+              subtitle={periodLabel}
               prefix={<ShoppingCartOutlined />}
-              trend="up"
-              trendValue="Auto"
-              colorClass="text-blue-500"
-              iconBgClass="bg-blue-50"
+              iconColor="#2563eb"
+              iconBg="#eff6ff"
             />
           </Spin>
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <Spin spinning={loading.stats}>
             <StatCard
-              title="Cash In"
-              value={stats ? `Rs. ${stats.cashInMTD.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : 'Rs. 0.00'}
+              title="Cash & Bank In"
+              value={stats ? formatCurrency(stats.cashInMTD) : 'Rs. 0.00'}
+              subtitle={periodLabel}
               prefix={<BankOutlined />}
-              trend="up"
-              trendValue="Auto"
-              colorClass="text-green-500"
-              iconBgClass="bg-green-50"
+              iconColor="#16a34a"
+              iconBg="#f0fdf4"
             />
           </Spin>
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <Spin spinning={loading.stats}>
             <StatCard
-              title="Cash Out"
-              value={stats ? `Rs. ${stats.cashOutMTD.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : 'Rs. 0.00'}
+              title="Cash & Bank Out"
+              value={stats ? formatCurrency(stats.cashOutMTD) : 'Rs. 0.00'}
+              subtitle={periodLabel}
               prefix={<WalletOutlined />}
-              trend="down"
-              trendValue="Auto"
-              colorClass="text-red-500"
-              iconBgClass="bg-red-50"
+              iconColor="#dc2626"
+              iconBg="#fef2f2"
             />
           </Spin>
         </Col>
@@ -184,37 +326,51 @@ export const Dashboard: React.FC = () => {
           <Spin spinning={loading.stats}>
             <StatCard
               title="Total Stock Value"
-              value={stats ? `Rs. ${stats.totalStockValue.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : 'Rs. 0.00'}
+              value={stats ? formatCurrency(stats.totalStockValue) : 'Rs. 0.00'}
+              subtitle={`As of ${dateRange[1].format('DD MMM YYYY')}`}
               prefix={<AppstoreOutlined />}
-              trend="up"
-              trendValue="Auto"
-              colorClass="text-teal-500"
-              iconBgClass="bg-teal-50"
+              iconColor="#0d9488"
+              iconBg="#f0fdfa"
             />
           </Spin>
         </Col>
       </Row>
 
-      {/* --- ROW 2: SALES & CASH FLOW GRAPHS --- */}
-      <Row gutter={[16, 16]} className="mb-6">
+      {/* --- ROW 2: SALES & CASH/BANK FLOW GRAPHS --- */}
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
         <Col xs={24} lg={12}>
-          <Card title={<span className="font-bold text-gray-700">Sales Trend (Last 7 Months)</span>} bordered={true} className={cardClass}>
+          <Card
+            title={<span style={{ fontWeight: 700, color: '#374151' }}>Sales Trend</span>}
+            extra={
+              <Segmented
+                size="small"
+                options={[
+                  { label: 'Daily', value: 'daily' },
+                  { label: 'Monthly', value: 'monthly' },
+                ]}
+                value={salesGranularity}
+                onChange={(val) => setSalesGranularity(val as TrendGranularity)}
+              />
+            }
+            bordered={true}
+            className={cardClass}
+          >
             <Spin spinning={loading.salesTrend}>
               <div style={{ height: 300, width: '100%' }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={salesTrend} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                  <AreaChart data={salesTrend} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
                     <defs>
                       <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#1677ff" stopOpacity={0.1} />
+                        <stop offset="5%" stopColor="#1677ff" stopOpacity={0.12} />
                         <stop offset="95%" stopColor="#1677ff" stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
                     <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#8c8c8c', fontSize: 12 }} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fill: '#8c8c8c', fontSize: 12 }} tickFormatter={(value) => `Rs. ${value.toLocaleString()}`} />
-                    <RechartsTooltip 
+                    <YAxis width={54} axisLine={false} tickLine={false} tick={{ fill: '#8c8c8c', fontSize: 12 }} tickFormatter={formatAxisValue} />
+                    <RechartsTooltip
                       contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                      formatter={(value: any) => [`Rs. ${Number(value).toLocaleString()}`, 'Sales']} 
+                      formatter={(value: any) => [`Rs. ${Number(value).toLocaleString()}`, 'Sales']}
                     />
                     <Area type="monotone" dataKey="sales" stroke="#1677ff" strokeWidth={3} fillOpacity={1} fill="url(#colorSales)" />
                   </AreaChart>
@@ -224,22 +380,37 @@ export const Dashboard: React.FC = () => {
           </Card>
         </Col>
         <Col xs={24} lg={12}>
-          <Card title={<span className="font-bold text-gray-700">Cash In vs Cash Out</span>} bordered={true} className={cardClass}>
+          <Card
+            title={<span style={{ fontWeight: 700, color: '#374151' }}>Cash &amp; Bank In vs Out</span>}
+            extra={
+              <Segmented
+                size="small"
+                options={[
+                  { label: 'Daily', value: 'daily' },
+                  { label: 'Monthly', value: 'monthly' },
+                ]}
+                value={cashFlowGranularity}
+                onChange={(val) => setCashFlowGranularity(val as TrendGranularity)}
+              />
+            }
+            bordered={true}
+            className={cardClass}
+          >
             <Spin spinning={loading.cashFlowTrend}>
               <div style={{ height: 300, width: '100%' }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={cashFlowTrend} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                  <BarChart data={cashFlowTrend} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
                     <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#8c8c8c', fontSize: 12 }} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fill: '#8c8c8c', fontSize: 12 }} tickFormatter={(value) => `Rs. ${value.toLocaleString()}`} />
-                    <RechartsTooltip 
+                    <YAxis width={54} axisLine={false} tickLine={false} tick={{ fill: '#8c8c8c', fontSize: 12 }} tickFormatter={formatAxisValue} />
+                    <RechartsTooltip
                       cursor={{ fill: '#f5f5f5' }}
                       contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                      formatter={(value: any) => [`Rs. ${Number(value).toLocaleString()}`]} 
+                      formatter={(value: any) => [`Rs. ${Number(value).toLocaleString()}`]}
                     />
                     <Legend iconType="circle" />
-                    <Bar dataKey="cashIn" name="Cash In" fill="#16a34a" radius={[4, 4, 0, 0]} barSize={24} />
-                    <Bar dataKey="cashOut" name="Cash Out" fill="#f5222d" radius={[4, 4, 0, 0]} barSize={24} />
+                    <Bar dataKey="cashIn" name="Cash & Bank In" fill="#16a34a" radius={[4, 4, 0, 0]} barSize={24} />
+                    <Bar dataKey="cashOut" name="Cash & Bank Out" fill="#f5222d" radius={[4, 4, 0, 0]} barSize={24} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -256,13 +427,13 @@ export const Dashboard: React.FC = () => {
               <div style={{ height: 280, width: '100%' }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
-                    <Pie 
-                      data={expensesByCategory} 
-                      cx="50%" 
-                      cy="50%" 
-                      innerRadius={60} 
-                      outerRadius={90} 
-                      paddingAngle={5} 
+                    <Pie
+                      data={expensesByCategory}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={90}
+                      paddingAngle={5}
                       dataKey="value"
                       nameKey="category"
                     >
@@ -291,7 +462,7 @@ export const Dashboard: React.FC = () => {
           </Card>
         </Col>
         <Col xs={24} lg={10}>
-          <Card title={<span className="font-bold text-gray-700">Recent Transactions</span>} bordered={true} className={cardClass}>
+          <Card title={<span className="font-bold text-gray-700">Recent Cash &amp; Bank Transactions</span>} bordered={true} className={cardClass}>
             <Table columns={paymentColumns} dataSource={recentPayments} pagination={false} size="small" rowKey="id" loading={loading.payments} />
           </Card>
         </Col>
@@ -299,4 +470,3 @@ export const Dashboard: React.FC = () => {
     </div>
   );
 };
-

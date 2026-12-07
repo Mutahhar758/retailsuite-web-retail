@@ -813,8 +813,9 @@ export const MainLayout: React.FC = () => {
           />
         )}
 
-        <div style={{ padding: '16px 24px 0' }}>
+        <div style={{ padding: '12px 24px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, minHeight: 34 }}>
           <Breadcrumb items={breadcrumbItems} />
+          <div id="page-header-extra" />
         </div>
 
         <Content 
