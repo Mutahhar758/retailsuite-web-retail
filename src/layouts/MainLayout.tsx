@@ -34,11 +34,12 @@ import { useAppStore } from '../stores/useAppStore';
 import { usePeriodLockStore } from '../stores/usePeriodLockStore';
 import { useSettingsStore, RESTAURANT_ENABLE_KOT_KEY, RESTAURANT_ENABLE_DINE_IN_KEY, RESTAURANT_ENABLE_KDS_KEY, SUPPLY_ENABLE_KEY, MOBILE_SHOP_ENABLE_KEY, MANUFACTURING_ENABLE_KEY, ORDERS_ENABLE_KEY, JOB_ORDERS_ENABLE_KEY, JOB_ORDER_LABEL_KEY, JOB_ORDER_LABEL_DEFAULT } from '../stores/useSettingsStore';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
+import { useIdleRefresh, IDLE_REFRESH_TIMEOUT_MS } from '../hooks/useIdleRefresh';
 import { useOfflineStore } from '../stores/useOfflineStore';
 import { useAppUpdateStore } from '../stores/useAppUpdateStore';
 import { profileService, logoutService } from '../services/profileService';
 import api from '../services/api';
-import { CURRENT_APP_VERSION, applyPendingUpdate } from '../utils/autoVersionRefresh';
+import { CURRENT_APP_VERSION, applyPendingUpdate, performHardRefresh } from '../utils/autoVersionRefresh';
 import { GeminiAssistantWidget } from '../components/ai/GeminiAssistantWidget';
 import { NavigationCommandModal, type SearchableNavItem } from '../components/common/NavigationCommandModal';
 import { OfflineSyncReviewModal } from '../components/OfflineSyncReviewModal';
@@ -182,6 +183,14 @@ export const MainLayout: React.FC = () => {
     logout();
     navigate('/login');
   };
+
+  useIdleRefresh({
+    enabled: isOnline && !isOfflineMode,
+    timeoutMs: IDLE_REFRESH_TIMEOUT_MS,
+    onIdle: () => {
+      void performHardRefresh();
+    },
+  });
 
   const handleLogout = () => {
     if (pendingCount > 0) {
