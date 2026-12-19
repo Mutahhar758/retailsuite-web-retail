@@ -378,6 +378,7 @@ export const reportService = {
     dateBasis?: 'VoucherDate' | 'ClearingDate';
     layout?: 'A4' | 'Thermal';
     qrEnabled?: boolean;
+    withoutBalance?: boolean;
   }): Promise<Blob> {
     const response = await api.get('/api/reports/wanda-customer-bill/pdf', {
       params,
@@ -394,6 +395,7 @@ export const reportService = {
     layout?: 'A4' | 'Thermal';
     qrEnabled?: boolean;
     onlyWithActivity?: boolean;
+    withoutBalance?: boolean;
   }): Promise<Blob> {
     const response = await api.post('/api/reports/wanda-customer-bill/batch/pdf', data, {
       responseType: 'blob'

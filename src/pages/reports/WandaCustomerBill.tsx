@@ -80,6 +80,7 @@ export const WandaCustomerBill: React.FC = () => {
   const defaultFmt = getSetting(BILL_DEFAULT_FORMAT_KEY, 'A4');
   const layout: 'A4' | 'Thermal' = defaultFmt.toLowerCase().includes('thermal') ? 'Thermal' : 'A4';
   const [qrEnabled, setQrEnabled] = useState<boolean>(true);
+  const [withoutBalance, setWithoutBalance] = useState<boolean>(false);
 
   const [bridgePrinting, setBridgePrinting] = useState<boolean>(false);
   const [bulkBridgePrinting, setBulkBridgePrinting] = useState<boolean>(false);
@@ -176,6 +177,7 @@ export const WandaCustomerBill: React.FC = () => {
           dateBasis,
           layout: targetLayout,
           qrEnabled: isQrOn,
+          withoutBalance,
         })
       ]);
 
@@ -227,6 +229,7 @@ export const WandaCustomerBill: React.FC = () => {
         layout: targetLayout,
         qrEnabled: isQrOn,
         onlyWithActivity,
+        withoutBalance,
       });
 
       if (pdfBlobUrl) {
@@ -355,6 +358,7 @@ export const WandaCustomerBill: React.FC = () => {
                 dateBasis,
                 layout: 'Thermal',
                 qrEnabled: isQrOn,
+                withoutBalance,
               });
 
               const base64 = await blobToBase64(blob);
@@ -728,7 +732,7 @@ export const WandaCustomerBill: React.FC = () => {
             backgroundColor: '#f8fafc',
             border: '1px solid #e2e8f0',
             borderRadius: 6,
-            marginBottom: 16
+            marginBottom: 10
           }}>
             <Space size={8}>
               <QrcodeOutlined style={{ color: qrEnabled ? '#10b981' : '#94a3b8', fontSize: 16 }} />
@@ -737,6 +741,27 @@ export const WandaCustomerBill: React.FC = () => {
             <Checkbox
               checked={qrEnabled}
               onChange={e => setQrEnabled(e.target.checked)}
+            />
+          </div>
+
+          {/* Current Bill Only (Without Balance) Toggle */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '8px 12px',
+            backgroundColor: withoutBalance ? '#fffbeb' : '#f8fafc',
+            border: `1px solid ${withoutBalance ? '#fcd34d' : '#e2e8f0'}`,
+            borderRadius: 6,
+            marginBottom: 16
+          }}>
+            <Space size={8}>
+              <FileTextOutlined style={{ color: withoutBalance ? '#d97706' : '#94a3b8', fontSize: 16 }} />
+              <span style={{ fontSize: 12, fontWeight: 500 }}>Current Bill Only (Without Balance)</span>
+            </Space>
+            <Checkbox
+              checked={withoutBalance}
+              onChange={e => setWithoutBalance(e.target.checked)}
             />
           </div>
 
