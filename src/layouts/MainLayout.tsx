@@ -34,6 +34,7 @@ import { useAppStore } from '../stores/useAppStore';
 import { usePeriodLockStore } from '../stores/usePeriodLockStore';
 import { useSettingsStore, RESTAURANT_ENABLE_KOT_KEY, RESTAURANT_ENABLE_DINE_IN_KEY, RESTAURANT_ENABLE_KDS_KEY, SUPPLY_ENABLE_KEY, MOBILE_SHOP_ENABLE_KEY, MANUFACTURING_ENABLE_KEY, ORDERS_ENABLE_KEY, JOB_ORDERS_ENABLE_KEY, JOB_ORDER_LABEL_KEY, JOB_ORDER_LABEL_DEFAULT } from '../stores/useSettingsStore';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
+import { usePermissions, AppAction, AppResource } from '../hooks/usePermissions';
 import { useIdleRefresh, IDLE_REFRESH_TIMEOUT_MS } from '../hooks/useIdleRefresh';
 import { useOfflineStore } from '../stores/useOfflineStore';
 import { useAppUpdateStore } from '../stores/useAppUpdateStore';
@@ -141,7 +142,7 @@ export const MainLayout: React.FC = () => {
   const breadcrumbItems = location.pathname.split('/').filter(i => i).map((path, index, array) => {
     const url = `/${array.slice(0, index + 1).join('/')}`;
     const labelMap: Record<string, string> = {
-      'item-details': 'Product',
+      'item-details': 'Products',
       'item-categories': 'Product Category',
       'item-ledger': 'Product Ledger',
       'bank-accounts': 'Cash & Bank Accounts',
@@ -238,6 +239,16 @@ export const MainLayout: React.FC = () => {
   const hasJobOrdersFeature = settingJobOrders !== '' ? settingJobOrders === 'true' : true;
   const jobOrderLabel = useSettingsStore(state => state.getSetting(JOB_ORDER_LABEL_KEY, JOB_ORDER_LABEL_DEFAULT)) || JOB_ORDER_LABEL_DEFAULT;
 
+  const { hasPermission } = usePermissions();
+  const canViewProducts = hasPermission(AppAction.View, AppResource.InventoryItems);
+  const canViewCategories = hasPermission(AppAction.View, AppResource.ItemCategories);
+  const canViewBrands = hasPermission(AppAction.View, AppResource.Brands);
+  const canViewUnits = hasPermission(AppAction.View, AppResource.Units);
+  const canAccessProductsSetup = canViewProducts || canViewCategories || canViewBrands || canViewUnits;
+  const canViewCustomers = hasPermission(AppAction.View, AppResource.Customers);
+  const canViewCustomerCategories = hasPermission(AppAction.View, AppResource.CustomerCategories);
+  const canAccessCustomersSetup = canViewCustomers || canViewCustomerCategories;
+
   const baseMenuItems = useMemo(() => [
     { 
       key: '/setup', 
@@ -248,14 +259,10 @@ export const MainLayout: React.FC = () => {
         { key: '/setup/detail-accounts', label: 'Detail Accounts' },
         { key: '/setup/fixed-assets', label: 'Fixed Assets' },
         { key: '/setup/bank-accounts', label: 'Cash & Bank Accounts' },
-        { key: '/setup/customers', label: 'Customer' },
-        { key: '/setup/customer-categories', label: 'Customer Category' },
+        canAccessCustomersSetup ? { key: '/setup/customers', label: 'Customers' } : null,
         { key: '/setup/vendors', label: 'Vendor' },
-        { key: '/setup/brands', label: 'Brands' },
-        { key: '/setup/item-details', label: 'Product' },
+        canAccessProductsSetup ? { key: '/setup/item-details', label: 'Products' } : null,
         hasManufacturingFeature ? { key: '/setup/bom', label: 'Bill of Materials / Recipe' } : null,
-        { key: '/setup/item-categories', label: 'Product Category' },
-        { key: '/setup/units', label: 'Unit Index' },
         { key: '/setup/narrations', label: 'Narration' },
         { key: '/setup/hr-info', label: 'Employees' },
         { key: '/setup/users', label: 'Users' },
@@ -263,7 +270,6 @@ export const MainLayout: React.FC = () => {
         hasSupplyFeature ? { key: '/setup/supply-order', label: 'Supply Order' } : null,
         { key: '/setup/company-info', label: 'Company Info' },
         { key: '/setup/settings', label: 'Settings' },
-        { key: '/setup/printer-settings', label: 'Printer Settings' },
         { key: '/setup/opening-balance', label: 'Opening Balance' },
         { key: '/setup/period-closing', label: 'Period Closing' },
         hasDineInFeature ? { key: '/setup/dining-tables', label: 'Dining Tables' } : null,
@@ -348,7 +354,7 @@ export const MainLayout: React.FC = () => {
         { key: '/reports/barcode-print', label: 'Barcode Print' },
       ].filter(Boolean) as any[]
     },
-  ].filter(Boolean) as any[], [hasManufacturingFeature, hasSupplyFeature, hasDineInFeature, hasKdsFeature, hasMobileShopFeature, hasOrdersFeature, hasJobOrdersFeature, jobOrderLabel]);
+  ].filter(Boolean) as any[], [hasManufacturingFeature, hasSupplyFeature, hasDineInFeature, hasKdsFeature, hasMobileShopFeature, hasOrdersFeature, hasJobOrdersFeature, jobOrderLabel, canAccessProductsSetup, canAccessCustomersSetup]);
 
   interface ShortcutItem {
     key: string;
@@ -456,18 +462,35 @@ export const MainLayout: React.FC = () => {
       if (mod?.children) {
         for (const child of mod.children) {
           if (child?.key && child?.label) {
+            const extraKeywords =
+              child.key === '/setup/item-details'
+                ? [
+                    ...(canViewProducts ? ['products', 'items', 'item details'] : []),
+                    ...(canViewCategories ? ['categories', 'product category', 'item categories'] : []),
+                    ...(canViewBrands ? ['brands', 'brand master'] : []),
+                    ...(canViewUnits ? ['units', 'unit index'] : []),
+                  ]
+                : child.key === '/setup/customers'
+                ? [
+                    ...(canViewCustomers ? ['customers', 'customer directory'] : []),
+                    ...(canViewCustomerCategories ? ['customer categories', 'customer category'] : []),
+                  ]
+                : child.key === '/setup/settings'
+                ? ['settings', 'printer', 'printer settings', 'bill', 'receipt']
+                : undefined;
             result.push({
               key: child.key,
               label: child.label,
               moduleLabel: mod.label,
               icon: mod.icon,
+              ...(extraKeywords ? { keywords: extraKeywords } : {}),
             });
           }
         }
       }
     }
     return result;
-  }, [baseMenuItems]);
+  }, [baseMenuItems, canViewProducts, canViewCategories, canViewBrands, canViewUnits, canViewCustomers, canViewCustomerCategories]);
 
   // Quick Entry (+ New) actions for Header icon dropdown and Search modal
   const quickEntryActions = useMemo<SearchableNavItem[]>(() => {

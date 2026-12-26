@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Card,
   Tabs,
@@ -99,6 +100,8 @@ import QRCode from 'qrcode';
 const { Title, Text, Paragraph } = Typography;
 
 export const SettingsPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') || 'bill-settings';
   const { fetchSettings, getSetting, updateSetting, loading, initialized, settings } = useSettingsStore();
   const { licenses, currentTenantIdentifier } = useAppStore();
 
@@ -595,7 +598,7 @@ export const SettingsPage: React.FC = () => {
       </div>
 
       <Tabs
-        defaultActiveKey="bill-settings"
+        defaultActiveKey={initialTab}
         type="card"
         size="large"
         items={[

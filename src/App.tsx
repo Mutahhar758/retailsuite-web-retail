@@ -57,19 +57,19 @@ import { SaleSummary } from './pages/reports/SaleSummary';
 import { PurchaseSummary } from './pages/reports/PurchaseSummary';
 import { BarcodePrint } from './pages/reports/BarcodePrint';
 import { NarrationList } from './pages/setup/NarrationList';
-import { UnitList } from './pages/setup/UnitList';
-import { ItemCategoryList } from './pages/setup/ItemCategoryList';
-import { PrinterSettings } from './pages/setup/PrinterSettings';
+import { ProductSetupPage } from './pages/setup/ProductSetupPage';
+
+
 import { SettingsPage } from './pages/setup/SettingsPage';
 import { CompanyInfoPage } from './pages/setup/CompanyInfoPage';
 import { ChartOfAccountList } from './pages/setup/ChartOfAccountList';
 import { DetailAccountList } from './pages/setup/DetailAccountList';
 import { FixedAssetList } from './pages/setup/FixedAssetList';
 import { BankAccountList } from './pages/setup/BankAccountList';
-import { InventoryItemList } from './pages/setup/InventoryItemList';
+
 import { InventoryItemForm } from './pages/setup/InventoryItemForm';
-import { CustomerList } from './pages/setup/CustomerList';
-import { CustomerCategoryList } from './pages/setup/CustomerCategoryList';
+import { CustomerSetupPage } from './pages/setup/CustomerSetupPage';
+
 import { CustomerForm } from './pages/setup/CustomerForm';
 import { VendorList } from './pages/setup/VendorList';
 import { VendorForm } from './pages/setup/VendorForm';
@@ -82,7 +82,7 @@ import { RoleForm } from './pages/setup/RoleForm';
 import { OpeningBalance } from './pages/setup/OpeningBalance';
 import { PeriodClosingPage } from './pages/setup/PeriodClosingPage';
 import { DiningTableList } from './pages/setup/DiningTableList';
-import { BrandList } from './pages/setup/BrandList';
+
 import { RepairJobList } from './pages/devices-repairs/RepairJobList';
 import { RepairJobForm } from './pages/devices-repairs/RepairJobForm';
 import { ImeiStockList } from './pages/devices-repairs/ImeiStockList';
@@ -276,20 +276,20 @@ function App() {
             <Route path="setup/bom" element={<BomList />} />
             <Route path="setup/bom/new" element={<BomForm />} />
             <Route path="setup/bom/:id" element={<BomForm />} />
-            <Route path="setup/brands" element={<BrandList />} />
+            <Route path="setup/brands" element={<Navigate to="/setup/item-details?tab=brands" replace />} />
             <Route path="setup/narrations" element={<NarrationList />} />
-            <Route path="setup/units" element={<UnitList />} />
-            <Route path="setup/item-categories" element={<ItemCategoryList />} />
+            <Route path="setup/units" element={<Navigate to="/setup/item-details?tab=units" replace />} />
+            <Route path="setup/item-categories" element={<Navigate to="/setup/item-details?tab=categories" replace />} />
             <Route path="setup/chart-of-accounts" element={<ChartOfAccountList />} />
             <Route path="setup/detail-accounts" element={<DetailAccountList />} />
             <Route path="setup/fixed-assets" element={<FixedAssetList />} />
             <Route path="setup/bank-accounts" element={<BankAccountList />} />
-             <Route path="setup/item-details" element={<InventoryItemList />} />
+            <Route path="setup/item-details" element={<ProductSetupPage />} />
             <Route path="setup/item-details/new" element={<InventoryItemForm />} />
             <Route path="setup/item-details/:id" element={<InventoryItemForm />} />
             
-             <Route path="setup/customers" element={<CustomerList />} />
-            <Route path="setup/customer-categories" element={<CustomerCategoryList />} />
+            <Route path="setup/customers" element={<CustomerSetupPage />} />
+            <Route path="setup/customer-categories" element={<Navigate to="/setup/customers?tab=categories" replace />} />
             <Route path="setup/customers/new" element={<CustomerForm />} />
             <Route path="setup/customers/:account" element={<CustomerForm />} />
             
@@ -314,7 +314,7 @@ function App() {
             <Route path="setup/supply-order/:id" element={<SupplyOrderForm />} />
             <Route path="setup/company-info" element={<CompanyInfoPage />} />
             <Route path="setup/settings" element={<SettingsPage />} />
-            <Route path="setup/printer-settings" element={<PrinterSettings />} />
+            <Route path="setup/printer-settings" element={<Navigate to="/setup/settings?tab=printer-settings" replace />} />
             <Route path="setup/opening-balance" element={<OpeningBalance />} />
             <Route path="setup/period-closing" element={<PeriodClosingPage />} />
             <Route path="setup/dining-tables" element={<DiningTableList />} />

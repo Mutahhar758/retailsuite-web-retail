@@ -13,12 +13,17 @@ import { inventoryService, type Item } from '../../services/inventoryService';
 import { itemCategoryService, type ItemCategoryDto } from '../../services/itemCategoryService';
 import { unitService, type UnitDto } from '../../services/unitService';
 import { BulkOperationModal, mapProductToBulkRow } from '../../components/bulk/BulkOperationModal';
+import { usePermissions, AppAction, AppResource } from '../../hooks/usePermissions';
 
 const { Title, Text } = Typography;
 
 const DEFAULT_PAGE_SIZE = 20;
 
-export const InventoryItemList: React.FC = () => {
+export const InventoryItemList: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(AppAction.Create, AppResource.InventoryItems);
+  const canUpdate = hasPermission(AppAction.Update, AppResource.InventoryItems);
+  const canDelete = hasPermission(AppAction.Delete, AppResource.InventoryItems);
   const [searchParams, setSearchParams] = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<Item[]>([]);
@@ -233,31 +238,35 @@ export const InventoryItemList: React.FC = () => {
               style={{ color: '#0284c7', borderColor: '#bae6fd' }}
             />
           </Tooltip>
-          <Tooltip title="Edit">
-            <Button 
-              type="primary" 
-              ghost
-              icon={<EditOutlined />} 
-              size="small"
-              onClick={() => handleEdit(record)}
-            />
-          </Tooltip>
-          <Popconfirm
-            title="Delete Item"
-            description="Are you sure you want to delete this item?"
-            onConfirm={() => handleDelete(record.id)}
-            okText="Yes"
-            cancelText="No"
-            okButtonProps={{ danger: true }}
-          >
-            <Tooltip title="Delete">
+          {canUpdate && (
+            <Tooltip title="Edit">
               <Button 
-                danger 
-                icon={<DeleteOutlined />} 
+                type="primary" 
+                ghost
+                icon={<EditOutlined />} 
                 size="small"
+                onClick={() => handleEdit(record)}
               />
             </Tooltip>
-          </Popconfirm>
+          )}
+          {canDelete && (
+            <Popconfirm
+              title="Delete Item"
+              description="Are you sure you want to delete this item?"
+              onConfirm={() => handleDelete(record.id)}
+              okText="Yes"
+              cancelText="No"
+              okButtonProps={{ danger: true }}
+            >
+              <Tooltip title="Delete">
+                <Button 
+                  danger 
+                  icon={<DeleteOutlined />} 
+                  size="small"
+                />
+              </Tooltip>
+            </Popconfirm>
+          )}
         </Space>
       ),
     },
@@ -287,17 +296,21 @@ export const InventoryItemList: React.FC = () => {
     }
   };
 
-  return (
-    <Card className="shadow-sm border-gray-100 rounded-xl">
-      <div className="flex justify-between items-center mb-6">
-        <Space align="center">
-          <ShoppingOutlined style={{ fontSize: 24, color: '#1677ff' }} />
-          <div>
-            <Title level={4} style={{ margin: 0 }}>Product</Title>
-            <Text type="secondary">Manage products, services, barcodes and pricing</Text>
-          </div>
-        </Space>
-        <Space>
+  const content = (
+    <>
+      <div className={embedded ? 'flex justify-between items-center mb-4 flex-wrap gap-3' : 'flex justify-between items-center mb-6'}>
+        {embedded ? (
+          <Text type="secondary">Manage products, services, barcodes and pricing</Text>
+        ) : (
+          <Space align="center">
+            <ShoppingOutlined style={{ fontSize: 24, color: '#1677ff' }} />
+            <div>
+              <Title level={4} style={{ margin: 0 }}>Product</Title>
+              <Text type="secondary">Manage products, services, barcodes and pricing</Text>
+            </div>
+          </Space>
+        )}
+        <Space wrap>
           <Input.Search
             placeholder="Search products/services..."
             value={searchDraft}
@@ -314,7 +327,7 @@ export const InventoryItemList: React.FC = () => {
             Refresh
           </Button>
 
-          {selectedRowKeys.length > 0 && (
+          {canUpdate && selectedRowKeys.length > 0 && (
             <Button
               type="primary"
               icon={<EditOutlined />}
@@ -324,49 +337,65 @@ export const InventoryItemList: React.FC = () => {
             </Button>
           )}
 
-          <Dropdown
-            menu={{
-              items: [
-                {
-                  key: 'populateAll',
-                  label: `Bulk Update All Products (${totalCount})`,
-                  icon: <DatabaseOutlined />,
-                  onClick: () => handleOpenBulkModal('populateAll'),
-                },
-                ...(selectedRowKeys.length > 0
-                  ? [
-                      {
-                        key: 'selected',
-                        label: `Bulk Update Selected (${selectedRowKeys.length})`,
-                        icon: <CheckSquareOutlined />,
-                        onClick: () => handleOpenBulkModal('selected'),
-                      },
-                    ]
-                  : []),
-                {
-                  type: 'divider' as const,
-                },
-                {
-                  key: 'blank',
-                  label: 'Blank Bulk Grid (Create / Manual)',
-                  icon: <PlusOutlined />,
-                  onClick: () => handleOpenBulkModal('blank'),
-                },
-              ],
-            }}
-          >
-            <Button icon={<FileExcelOutlined style={{ color: '#52c41a' }} />}>
-              Bulk Operations <DownOutlined />
-            </Button>
-          </Dropdown>
+          {(canCreate || canUpdate) && (
+            <Dropdown
+              menu={{
+                items: [
+                  ...(canUpdate
+                    ? [
+                        {
+                          key: 'populateAll',
+                          label: `Bulk Update All Products (${totalCount})`,
+                          icon: <DatabaseOutlined />,
+                          onClick: () => handleOpenBulkModal('populateAll'),
+                        },
+                        ...(selectedRowKeys.length > 0
+                          ? [
+                              {
+                                key: 'selected',
+                                label: `Bulk Update Selected (${selectedRowKeys.length})`,
+                                icon: <CheckSquareOutlined />,
+                                onClick: () => handleOpenBulkModal('selected'),
+                              },
+                            ]
+                          : []),
+                      ]
+                    : []),
+                  ...(canCreate && canUpdate
+                    ? [
+                        {
+                          type: 'divider' as const,
+                        },
+                      ]
+                    : []),
+                  ...(canCreate
+                    ? [
+                        {
+                          key: 'blank',
+                          label: 'Blank Bulk Grid (Create / Manual)',
+                          icon: <PlusOutlined />,
+                          onClick: () => handleOpenBulkModal('blank'),
+                        },
+                      ]
+                    : []),
+                ],
+              }}
+            >
+              <Button icon={<FileExcelOutlined style={{ color: '#52c41a' }} />}>
+                Bulk Operations <DownOutlined />
+              </Button>
+            </Dropdown>
+          )}
 
-          <Button 
-            type="primary" 
-            icon={<PlusOutlined />} 
-            onClick={handleAdd}
-          >
-            New Product
-          </Button>
+          {canCreate && (
+            <Button 
+              type="primary" 
+              icon={<PlusOutlined />} 
+              onClick={handleAdd}
+            >
+              New Product
+            </Button>
+          )}
         </Space>
       </div>
 
@@ -402,6 +431,16 @@ export const InventoryItemList: React.FC = () => {
         }}
         entityType="products"
       />
+    </>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
+  return (
+    <Card className="shadow-sm border-gray-100 rounded-xl">
+      {content}
     </Card>
   );
 };

@@ -11,12 +11,16 @@ import {
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { customerService, type CustomerResponse } from '../../services/customerService';
 import { BulkOperationModal } from '../../components/bulk/BulkOperationModal';
+import { usePermissions, AppAction, AppResource } from '../../hooks/usePermissions';
 
 const { Title, Text } = Typography;
 
 const DEFAULT_PAGE_SIZE = 20;
 
-export const CustomerList: React.FC = () => {
+export const CustomerList: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(AppAction.Create, AppResource.Customers);
+  const canUpdate = hasPermission(AppAction.Update, AppResource.Customers);
   const [searchParams, setSearchParams] = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<CustomerResponse[]>([]);
@@ -201,15 +205,17 @@ export const CustomerList: React.FC = () => {
       fixed: 'right' as const,
       render: (_: any, record: CustomerResponse) => (
         <Space size={4}>
-          <Tooltip title="Edit Customer Details">
-            <Button 
-              type="primary" 
-              ghost
-              icon={<EditOutlined />} 
-              size="small"
-              onClick={() => handleEdit(record)}
-            />
-          </Tooltip>
+          {canUpdate && (
+            <Tooltip title="Edit Customer Details">
+              <Button 
+                type="primary" 
+                ghost
+                icon={<EditOutlined />} 
+                size="small"
+                onClick={() => handleEdit(record)}
+              />
+            </Tooltip>
+          )}
           <Tooltip title="View Detailed Account Statement / Ledger">
             <Button
               type="text"
@@ -223,17 +229,21 @@ export const CustomerList: React.FC = () => {
     },
   ];
 
-  return (
-    <Card className="shadow-sm border-gray-100 rounded-xl">
-      <div className="flex justify-between items-center mb-6">
-        <Space align="center">
-          <UserOutlined style={{ fontSize: 24, color: '#1677ff' }} />
-          <div>
-            <Title level={4} style={{ margin: 0 }}>Customer Directory</Title>
-            <Text type="secondary">Manage customer detailed information, contact info, and preferences</Text>
-          </div>
-        </Space>
-        <Space>
+  const content = (
+    <>
+      <div className={embedded ? 'flex justify-between items-center mb-4 flex-wrap gap-3' : 'flex justify-between items-center mb-6'}>
+        {embedded ? (
+          <Text type="secondary">Manage customer detailed information, contact info, and preferences</Text>
+        ) : (
+          <Space align="center">
+            <UserOutlined style={{ fontSize: 24, color: '#1677ff' }} />
+            <div>
+              <Title level={4} style={{ margin: 0 }}>Customer Directory</Title>
+              <Text type="secondary">Manage customer detailed information, contact info, and preferences</Text>
+            </div>
+          </Space>
+        )}
+        <Space wrap>
           <Input.Search
             placeholder="Search customers..."
             value={searchDraft}
@@ -249,23 +259,27 @@ export const CustomerList: React.FC = () => {
           >
             Refresh
           </Button>
-          <Button 
-            icon={<FileExcelOutlined style={{ color: '#52c41a' }} />} 
-            onClick={() => setBulkModalVisible(true)}
-          >
-            Bulk Operations
-          </Button>
-          <Button 
-            type="primary" 
-            icon={<PlusOutlined />} 
-            onClick={handleAdd}
-          >
-            New Customer
-          </Button>
+          {(canCreate || canUpdate) && (
+            <Button 
+              icon={<FileExcelOutlined style={{ color: '#52c41a' }} />} 
+              onClick={() => setBulkModalVisible(true)}
+            >
+              Bulk Operations
+            </Button>
+          )}
+          {canCreate && (
+            <Button 
+              type="primary" 
+              icon={<PlusOutlined />} 
+              onClick={handleAdd}
+            >
+              New Customer
+            </Button>
+          )}
         </Space>
       </div>
 
-      <Divider />
+      {!embedded && <Divider />}
 
       <Table 
         columns={columns} 
@@ -291,6 +305,16 @@ export const CustomerList: React.FC = () => {
         onSuccess={fetchData}
         entityType="customers"
       />
+    </>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
+  return (
+    <Card className="shadow-sm border-gray-100 rounded-xl">
+      {content}
     </Card>
   );
 };

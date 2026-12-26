@@ -10,10 +10,15 @@ import {
 import { itemCategoryService, type ItemCategoryDto } from '../../services/itemCategoryService';
 import axios from 'axios';
 import { getPresentableUploadErrorMessage } from '../../utils/errorUtils';
+import { usePermissions, AppAction, AppResource } from '../../hooks/usePermissions';
 
 const { Title, Text } = Typography;
 
-export const ItemCategoryList: React.FC = () => {
+export const ItemCategoryList: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(AppAction.Create, AppResource.ItemCategories);
+  const canUpdate = hasPermission(AppAction.Update, AppResource.ItemCategories);
+  const canDelete = hasPermission(AppAction.Delete, AppResource.ItemCategories);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<ItemCategoryDto[]>([]);
   const [isModalVisible, setIsModalVisible] = useState(false);
@@ -165,46 +170,54 @@ export const ItemCategoryList: React.FC = () => {
       width: '150px',
       render: (_: any, record: ItemCategoryDto) => (
         <Space size="middle">
-          <Tooltip title="Edit">
-            <Button 
-              type="primary" 
-              ghost
-              icon={<EditOutlined />} 
-              size="small"
-              onClick={() => handleEdit(record)}
-            />
-          </Tooltip>
-          <Popconfirm
-            title="Delete Item Category"
-            description="Are you sure you want to delete this category?"
-            onConfirm={() => handleDelete(record.code)}
-            okText="Yes"
-            cancelText="No"
-            okButtonProps={{ danger: true }}
-          >
-            <Tooltip title="Delete">
+          {canUpdate && (
+            <Tooltip title="Edit">
               <Button 
-                danger 
-                icon={<DeleteOutlined />} 
+                type="primary" 
+                ghost
+                icon={<EditOutlined />} 
                 size="small"
+                onClick={() => handleEdit(record)}
               />
             </Tooltip>
-          </Popconfirm>
+          )}
+          {canDelete && (
+            <Popconfirm
+              title="Delete Item Category"
+              description="Are you sure you want to delete this category?"
+              onConfirm={() => handleDelete(record.code)}
+              okText="Yes"
+              cancelText="No"
+              okButtonProps={{ danger: true }}
+            >
+              <Tooltip title="Delete">
+                <Button 
+                  danger 
+                  icon={<DeleteOutlined />} 
+                  size="small"
+                />
+              </Tooltip>
+            </Popconfirm>
+          )}
         </Space>
       ),
     },
   ];
 
-  return (
-    <Card className="shadow-sm border-gray-100 rounded-xl">
-      <div className="flex justify-between items-center mb-6">
-        <Space align="center">
-          <AppstoreOutlined style={{ fontSize: 24, color: '#1677ff' }} />
-          <div>
-            <Title level={4} style={{ margin: 0 }}>Item Categories</Title>
-            <Text type="secondary">Manage categories for inventory items</Text>
-          </div>
-        </Space>
+  const content = (
+    <>
+      <div className={embedded ? 'flex justify-between items-center mb-4' : 'flex justify-between items-center mb-6'}>
+        {embedded ? (
+          <Text type="secondary">Manage categories for inventory items</Text>
+        ) : (
+          <Space align="center">
+            <AppstoreOutlined style={{ fontSize: 24, color: '#1677ff' }} />
+            <div>
+              <Title level={4} style={{ margin: 0 }}>Item Categories</Title>
+              <Text type="secondary">Manage categories for inventory items</Text>
+            </div>
+          </Space>
+        )}
         <Space>
           <Button 
             icon={<ReloadOutlined />} 
@@ -213,13 +226,15 @@ export const ItemCategoryList: React.FC = () => {
           >
             Refresh
           </Button>
-          <Button 
-            type="primary" 
-            icon={<PlusOutlined />} 
-            onClick={handleAdd}
-          >
-            New Category
-          </Button>
+          {canCreate && (
+            <Button 
+              type="primary" 
+              icon={<PlusOutlined />} 
+              onClick={handleAdd}
+            >
+              New Category
+            </Button>
+          )}
         </Space>
       </div>
 
@@ -340,6 +355,16 @@ export const ItemCategoryList: React.FC = () => {
           </Form.Item>
         </Form>
       </Modal>
+    </>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
+  return (
+    <Card className="shadow-sm border-gray-100 rounded-xl">
+      {content}
     </Card>
   );
 };

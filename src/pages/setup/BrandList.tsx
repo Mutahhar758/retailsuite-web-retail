@@ -8,10 +8,15 @@ import {
   ReloadOutlined, SearchOutlined, TagOutlined
 } from '@ant-design/icons';
 import { brandService, type BrandDto } from '../../services/brandService';
+import { usePermissions, AppAction, AppResource } from '../../hooks/usePermissions';
 
 const { Title, Text } = Typography;
 
-export const BrandList: React.FC = () => {
+export const BrandList: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(AppAction.Create, AppResource.Brands);
+  const canUpdate = hasPermission(AppAction.Update, AppResource.Brands);
+  const canDelete = hasPermission(AppAction.Delete, AppResource.Brands);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<BrandDto[]>([]);
   const [searchText, setSearchText] = useState('');
@@ -120,44 +125,44 @@ export const BrandList: React.FC = () => {
       width: '120px',
       render: (_: any, record: BrandDto) => (
         <Space size="middle">
-          <Tooltip title="Edit">
-            <Button 
-              type="text" 
-              icon={<EditOutlined style={{ color: '#1890ff' }} />} 
-              onClick={() => handleEdit(record)} 
-            />
-          </Tooltip>
-          <Tooltip title="Delete">
-            <Popconfirm
-              title="Delete Brand"
-              description="Are you sure you want to delete this brand?"
-              onConfirm={() => handleDelete(record.id)}
-              okText="Yes"
-              cancelText="No"
-              okButtonProps={{ danger: true }}
-            >
+          {canUpdate && (
+            <Tooltip title="Edit">
               <Button 
                 type="text" 
-                danger 
-                icon={<DeleteOutlined />} 
+                icon={<EditOutlined style={{ color: '#1890ff' }} />} 
+                onClick={() => handleEdit(record)} 
               />
-            </Popconfirm>
-          </Tooltip>
+            </Tooltip>
+          )}
+          {canDelete && (
+            <Tooltip title="Delete">
+              <Popconfirm
+                title="Delete Brand"
+                description="Are you sure you want to delete this brand?"
+                onConfirm={() => handleDelete(record.id)}
+                okText="Yes"
+                cancelText="No"
+                okButtonProps={{ danger: true }}
+              >
+                <Button 
+                  type="text" 
+                  danger 
+                  icon={<DeleteOutlined />} 
+                />
+              </Popconfirm>
+            </Tooltip>
+          )}
         </Space>
       ),
     },
   ];
 
-  return (
-    <div style={{ padding: '24px' }}>
-      <Card 
-        bordered={false} 
-        style={{ 
-          borderRadius: '12px',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+  const content = (
+    <>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: embedded ? '16px' : '24px', flexWrap: 'wrap', gap: '16px' }}>
+        {embedded ? (
+          <Text type="secondary">Manage manufacturer and product brands</Text>
+        ) : (
           <div>
             <Title level={4} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
               <TagOutlined style={{ color: '#1677ff' }} />
@@ -165,23 +170,25 @@ export const BrandList: React.FC = () => {
             </Title>
             <Text type="secondary">Manage manufacturer and device product brands</Text>
           </div>
-          
-          <Space wrap>
-            <Input
-              placeholder="Search brands..."
-              prefix={<SearchOutlined />}
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              allowClear
-              style={{ width: 220 }}
-            />
-            <Button 
-              icon={<ReloadOutlined />} 
-              onClick={fetchData}
-              loading={loading}
-            >
-              Refresh
-            </Button>
+        )}
+        
+        <Space wrap>
+          <Input
+            placeholder="Search brands..."
+            prefix={<SearchOutlined />}
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            allowClear
+            style={{ width: 220 }}
+          />
+          <Button 
+            icon={<ReloadOutlined />} 
+            onClick={fetchData}
+            loading={loading}
+          >
+            Refresh
+          </Button>
+          {canCreate && (
             <Button 
               type="primary" 
               icon={<PlusOutlined />} 
@@ -190,22 +197,22 @@ export const BrandList: React.FC = () => {
             >
               Add Brand
             </Button>
-          </Space>
-        </div>
+          )}
+        </Space>
+      </div>
 
-        <Table
-          columns={columns}
-          dataSource={filteredData}
-          rowKey="id"
-          loading={loading}
-          pagination={{
-            pageSize: 10,
-            showSizeChanger: true,
-            showTotal: (total) => `Total ${total} brands`,
-          }}
-          size="middle"
-        />
-      </Card>
+      <Table
+        columns={columns}
+        dataSource={filteredData}
+        rowKey="id"
+        loading={loading}
+        pagination={{
+          pageSize: 10,
+          showSizeChanger: true,
+          showTotal: (total) => `Total ${total} brands`,
+        }}
+        size="middle"
+      />
 
       <Modal
         title={editingRecord ? 'Edit Brand' : 'New Brand'}
@@ -241,6 +248,24 @@ export const BrandList: React.FC = () => {
           </Form.Item>
         </Form>
       </Modal>
+    </>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
+  return (
+    <div style={{ padding: '24px' }}>
+      <Card 
+        bordered={false} 
+        style={{ 
+          borderRadius: '12px',
+          boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
+        }}
+      >
+        {content}
+      </Card>
     </div>
   );
 };

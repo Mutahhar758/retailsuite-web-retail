@@ -21,10 +21,15 @@ import {
   serializePrintRule,
   formatPrintRuleSummary,
 } from '../../utils/printRuleUtils';
+import { usePermissions, AppAction, AppResource } from '../../hooks/usePermissions';
 
 const { Title, Text } = Typography;
 
-export const CustomerCategoryList: React.FC = () => {
+export const CustomerCategoryList: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission(AppAction.Create, AppResource.CustomerCategories);
+  const canUpdate = hasPermission(AppAction.Update, AppResource.CustomerCategories);
+  const canDelete = hasPermission(AppAction.Delete, AppResource.CustomerCategories);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<CustomerCategoryResponse[]>([]);
   const [isModalVisible, setIsModalVisible] = useState(false);
@@ -190,46 +195,54 @@ export const CustomerCategoryList: React.FC = () => {
       width: '120px',
       render: (_: any, record: CustomerCategoryResponse) => (
         <Space size="small">
-          <Tooltip title="Edit">
-            <Button 
-              type="text" 
-              icon={<EditOutlined style={{ color: '#1677ff' }} />} 
-              size="small"
-              onClick={() => handleEdit(record)} 
-            />
-          </Tooltip>
-          <Popconfirm
-            title="Delete Customer Category"
-            description="Are you sure you want to delete this customer category?"
-            onConfirm={() => handleDelete(record.code)}
-            okText="Yes"
-            cancelText="No"
-            okButtonProps={{ danger: true }}
-          >
-            <Tooltip title="Delete">
+          {canUpdate && (
+            <Tooltip title="Edit">
               <Button 
                 type="text" 
-                danger 
-                icon={<DeleteOutlined />} 
-                size="small" 
+                icon={<EditOutlined style={{ color: '#1677ff' }} />} 
+                size="small"
+                onClick={() => handleEdit(record)} 
               />
             </Tooltip>
-          </Popconfirm>
+          )}
+          {canDelete && (
+            <Popconfirm
+              title="Delete Customer Category"
+              description="Are you sure you want to delete this customer category?"
+              onConfirm={() => handleDelete(record.code)}
+              okText="Yes"
+              cancelText="No"
+              okButtonProps={{ danger: true }}
+            >
+              <Tooltip title="Delete">
+                <Button 
+                  type="text" 
+                  danger 
+                  icon={<DeleteOutlined />} 
+                  size="small" 
+                />
+              </Tooltip>
+            </Popconfirm>
+          )}
         </Space>
       ),
     },
   ];
 
-  return (
-    <Card className="shadow-sm border-gray-100 rounded-xl">
-      <div className="flex justify-between items-center mb-6">
-        <Space align="center">
-          <TagsOutlined style={{ fontSize: 24, color: '#1677ff' }} />
-          <div>
-            <Title level={4} style={{ margin: 0 }}>Customer Categories</Title>
-            <Text type="secondary">Categorize customers and configure tier-based product rates</Text>
-          </div>
-        </Space>
+  const content = (
+    <>
+      <div className={embedded ? 'flex justify-between items-center mb-4 flex-wrap gap-3' : 'flex justify-between items-center mb-6'}>
+        {embedded ? (
+          <Text type="secondary">Categorize customers and configure tier-based product rates</Text>
+        ) : (
+          <Space align="center">
+            <TagsOutlined style={{ fontSize: 24, color: '#1677ff' }} />
+            <div>
+              <Title level={4} style={{ margin: 0 }}>Customer Categories</Title>
+              <Text type="secondary">Categorize customers and configure tier-based product rates</Text>
+            </div>
+          </Space>
+        )}
         <Space>
           <Button 
             icon={<ReloadOutlined />} 
@@ -238,14 +251,16 @@ export const CustomerCategoryList: React.FC = () => {
           >
             Refresh
           </Button>
-          <Button 
-            type="primary" 
-            icon={<PlusOutlined />} 
-            onClick={handleAdd}
-            style={{ backgroundColor: '#1677ff', borderColor: '#1677ff' }}
-          >
-            Add Category
-          </Button>
+          {canCreate && (
+            <Button 
+              type="primary" 
+              icon={<PlusOutlined />} 
+              onClick={handleAdd}
+              style={{ backgroundColor: '#1677ff', borderColor: '#1677ff' }}
+            >
+              Add Category
+            </Button>
+          )}
         </Space>
       </div>
 
@@ -317,6 +332,16 @@ export const CustomerCategoryList: React.FC = () => {
           </div>
         </Form>
       </Modal>
+    </>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
+  return (
+    <Card className="shadow-sm border-gray-100 rounded-xl">
+      {content}
     </Card>
   );
 };
