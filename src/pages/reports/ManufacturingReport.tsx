@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { 
   Card, Table, Row, Col, Space, Typography, DatePicker, 
   Select, Button, Tabs, Tag, Statistic, message 
@@ -21,6 +21,7 @@ const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
 
 export const ManufacturingReport: React.FC = () => {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<ProductionResponse[]>([]);
@@ -83,7 +84,15 @@ export const ManufacturingReport: React.FC = () => {
       dataIndex: 'voucherNo',
       key: 'voucherNo',
       width: 100,
-      render: (vNo: string) => <Text strong style={{ color: '#1677ff' }}>{vNo}</Text>
+      render: (vNo: string) => (
+        <Button
+          type="link"
+          style={{ padding: 0, fontWeight: 600 }}
+          onClick={() => navigate(`/daily-entries/manufacturing/${encodeURIComponent(vNo)}`)}
+        >
+          {vNo}
+        </Button>
+      )
     },
     {
       title: 'Date',

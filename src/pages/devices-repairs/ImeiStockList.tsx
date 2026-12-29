@@ -223,7 +223,14 @@ export const ImeiStockList: React.FC = () => {
           <div>
             <Tag color="default">SOLD</Tag>
             {record.saleVNo && (
-              <div><Text type="secondary" style={{ fontSize: 11 }}>SL-{record.saleVNo}</Text></div>
+              <div>
+                <a
+                  style={{ fontSize: 11, fontWeight: 500 }}
+                  onClick={() => navigate(`/daily-entries/sale/${encodeURIComponent(record.saleVNo!)}`)}
+                >
+                  SL-{record.saleVNo}
+                </a>
+              </div>
             )}
           </div>
         )

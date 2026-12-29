@@ -158,7 +158,15 @@ export const PaymentVoucherList: React.FC = () => {
       dataIndex: 'voucherNo',
       key: 'voucherNo',
       width: 120,
-      render: (text: string) => <Tag color="blue" style={{ whiteSpace: 'nowrap' }}>PV-{text}</Tag>,
+      render: (text: string) => (
+        <Tag
+          color="blue"
+          style={{ whiteSpace: 'nowrap', cursor: 'pointer' }}
+          onClick={() => navigate(`/daily-entries/payment-voucher/${encodeURIComponent(text)}`)}
+        >
+          PV-{text}
+        </Tag>
+      ),
     },
     {
       title: 'Paid From (Cash/Bank)',

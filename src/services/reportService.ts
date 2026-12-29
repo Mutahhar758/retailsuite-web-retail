@@ -295,9 +295,12 @@ export const reportService = {
     return response.data.body as StockLedgerLine[];
   },
 
-  async getStockLedgerPdf(params: { fromDate: string; toDate: string; fkItem: string; showCostPrice?: boolean }): Promise<Blob> {
+  async getStockLedgerPdf(params: { fromDate: string; toDate: string; fkItem: string; showCostPrice?: boolean; baseUrl?: string }): Promise<Blob> {
     const response = await api.get('/api/reports/stock-ledger/pdf', {
-      params,
+      params: {
+        ...params,
+        baseUrl: params.baseUrl || (typeof window !== 'undefined' ? window.location.origin : undefined)
+      },
       responseType: 'blob'
     });
     return response.data as Blob;
@@ -342,9 +345,13 @@ export const reportService = {
     layout?: 'A4' | 'Thermal';
     qrEnabled?: boolean;
     isWandaLayout?: boolean;
+    baseUrl?: string;
   }): Promise<Blob> {
     const response = await api.get('/api/reports/customer-bill/pdf', {
-      params,
+      params: {
+        ...params,
+        baseUrl: params.baseUrl || (typeof window !== 'undefined' ? window.location.origin : undefined)
+      },
       responseType: 'blob'
     });
     return response.data as Blob;
@@ -359,8 +366,12 @@ export const reportService = {
     qrEnabled?: boolean;
     onlyWithActivity?: boolean;
     isWandaLayout?: boolean;
+    baseUrl?: string;
   }): Promise<Blob> {
-    const response = await api.post('/api/reports/customer-bill/batch/pdf', data, {
+    const response = await api.post('/api/reports/customer-bill/batch/pdf', {
+      ...data,
+      baseUrl: data.baseUrl || (typeof window !== 'undefined' ? window.location.origin : undefined)
+    }, {
       responseType: 'blob'
     });
     return response.data as Blob;
@@ -379,9 +390,13 @@ export const reportService = {
     layout?: 'A4' | 'Thermal';
     qrEnabled?: boolean;
     withoutBalance?: boolean;
+    baseUrl?: string;
   }): Promise<Blob> {
     const response = await api.get('/api/reports/wanda-customer-bill/pdf', {
-      params,
+      params: {
+        ...params,
+        baseUrl: params.baseUrl || (typeof window !== 'undefined' ? window.location.origin : undefined)
+      },
       responseType: 'blob'
     });
     return response.data as Blob;
@@ -396,8 +411,12 @@ export const reportService = {
     qrEnabled?: boolean;
     onlyWithActivity?: boolean;
     withoutBalance?: boolean;
+    baseUrl?: string;
   }): Promise<Blob> {
-    const response = await api.post('/api/reports/wanda-customer-bill/batch/pdf', data, {
+    const response = await api.post('/api/reports/wanda-customer-bill/batch/pdf', {
+      ...data,
+      baseUrl: data.baseUrl || (typeof window !== 'undefined' ? window.location.origin : undefined)
+    }, {
       responseType: 'blob'
     });
     return response.data as Blob;

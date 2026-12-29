@@ -158,7 +158,15 @@ export const SaleSupplyList: React.FC = () => {
       dataIndex: 'voucherNo',
       key: 'voucherNo',
       width: 120,
-      render: (text: string) => <Tag color="orange" style={{ whiteSpace: 'nowrap' }}>SP-{text}</Tag>,
+      render: (text: string) => (
+        <Tag
+          color="orange"
+          style={{ whiteSpace: 'nowrap', cursor: 'pointer' }}
+          onClick={() => navigate(`/daily-entries/sale-supply/${encodeURIComponent(text)}`)}
+        >
+          SP-{text}
+        </Tag>
+      ),
     },
     {
       title: 'Item Supplied',

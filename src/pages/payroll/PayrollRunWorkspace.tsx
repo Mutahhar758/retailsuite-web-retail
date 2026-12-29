@@ -393,7 +393,7 @@ export const PayrollRunWorkspace: React.FC = () => {
                       { title: 'Date', dataIndex: 'paymentDate' },
                       { title: 'Method', dataIndex: 'paymentMethod' },
                       { title: 'Source Account', render: (_, d) => `${d.sourceAccountId} - ${d.sourceAccountTitle}` },
-                      { title: 'GL Voucher', dataIndex: 'glVoucherNo', render: (v?: string) => v ? <Tag color="blue">PV-{v}</Tag> : '-' },
+                      { title: 'GL Voucher', dataIndex: 'glVoucherNo', render: (v?: string) => v ? <Tag color="blue" style={{ cursor: 'pointer' }} onClick={() => navigate(`/daily-entries/payment-voucher/${encodeURIComponent(v)}`)}>PV-{v}</Tag> : '-' },
                       { title: 'Staff', render: (_, d) => d.lines.length },
                       { title: 'Total Paid', dataIndex: 'totalAmount', align: 'right' as const, render: (v: number) => <Text strong>Rs. {v.toLocaleString()}</Text> },
                       {

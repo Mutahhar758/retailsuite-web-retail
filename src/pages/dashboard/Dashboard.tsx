@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { Row, Col, Card, Typography, Table, Tag, Spin, message, DatePicker, Segmented } from 'antd';
 import {
   ShoppingCartOutlined,
@@ -23,6 +24,7 @@ import type {
   TrendGranularity,
 } from '../../services/dashboardService';
 import { dashboardService } from '../../services/dashboardService';
+import { getVoucherRoute } from '../../utils/voucherNavigation';
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
@@ -30,8 +32,28 @@ const { RangePicker } = DatePicker;
 const COLORS = ['#16a34a', '#1677ff', '#faad14', '#f5222d', '#722ed1'];
 
 // Tables Columns Definitions
-const paymentColumns = [
-  { title: 'Voucher', dataIndex: 'id', key: 'id', render: (t: string) => <a className="text-blue-600 font-medium">#{t}</a> },
+const buildPaymentColumns = (navigate: ReturnType<typeof useNavigate>) => [
+  {
+    title: 'Voucher',
+    dataIndex: 'id',
+    key: 'id',
+    render: (t: string, r: RecentPaymentDto) => {
+      const route = getVoucherRoute(t, r.type === 'In' ? 'RV' : 'PV');
+      return route ? (
+        <a
+          className="text-blue-600 font-medium"
+          onClick={(e) => {
+            e.preventDefault();
+            navigate(route);
+          }}
+        >
+          #{t}
+        </a>
+      ) : (
+        <span className="text-blue-600 font-medium">#{t}</span>
+      );
+    },
+  },
   { title: 'Date', dataIndex: 'date', key: 'date' },
   { title: 'Party', dataIndex: 'party', key: 'party' },
   {
@@ -48,8 +70,28 @@ const paymentColumns = [
   },
 ];
 
-const expenseColumns = [
-  { title: 'Voucher', dataIndex: 'id', key: 'id', render: (t: string) => <a className="text-purple-600 font-medium">#{t}</a> },
+const buildExpenseColumns = (navigate: ReturnType<typeof useNavigate>) => [
+  {
+    title: 'Voucher',
+    dataIndex: 'id',
+    key: 'id',
+    render: (t: string) => {
+      const route = getVoucherRoute(t, 'PV');
+      return route ? (
+        <a
+          className="text-purple-600 font-medium"
+          onClick={(e) => {
+            e.preventDefault();
+            navigate(route);
+          }}
+        >
+          #{t}
+        </a>
+      ) : (
+        <span className="text-purple-600 font-medium">#{t}</span>
+      );
+    },
+  },
   { title: 'Category', dataIndex: 'category', key: 'category' },
   { title: 'Date', dataIndex: 'date', key: 'date' },
   { title: 'Amount', dataIndex: 'amount', key: 'amount', render: (a: number) => <span className="text-red-600 font-medium">-Rs. {a.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span> },
@@ -141,6 +183,9 @@ const StatCard: React.FC<StatCardProps> = ({ title, value, subtitle, prefix, ico
 );
 
 export const Dashboard: React.FC = () => {
+  const navigate = useNavigate();
+  const paymentColumns = useMemo(() => buildPaymentColumns(navigate), [navigate]);
+  const expenseColumns = useMemo(() => buildExpenseColumns(navigate), [navigate]);
   const [dateRange, setDateRange] = useState<[Dayjs, Dayjs]>([dayjs().startOf('month'), dayjs()]);
   const [salesGranularity, setSalesGranularity] = useState<TrendGranularity>('daily');
   const [cashFlowGranularity, setCashFlowGranularity] = useState<TrendGranularity>('monthly');

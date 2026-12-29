@@ -169,7 +169,15 @@ export const ManufacturingList: React.FC = () => {
       dataIndex: 'voucherNo',
       key: 'voucherNo',
       width: 110,
-      render: (vNo: string) => <Text strong style={{ color: '#1677ff' }}>{vNo}</Text>
+      render: (vNo: string) => (
+        <Button
+          type="link"
+          style={{ padding: 0, fontWeight: 600 }}
+          onClick={() => navigate(`/daily-entries/manufacturing/${encodeURIComponent(vNo)}`)}
+        >
+          {vNo}
+        </Button>
+      )
     },
     {
       title: 'Date',

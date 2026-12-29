@@ -159,7 +159,15 @@ export const ReceiptVoucherList: React.FC = () => {
       dataIndex: 'voucherNo',
       key: 'voucherNo',
       width: 120,
-      render: (text: string) => <Tag color="green" style={{ whiteSpace: 'nowrap' }}>RV-{text}</Tag>,
+      render: (text: string) => (
+        <Tag
+          color="green"
+          style={{ whiteSpace: 'nowrap', cursor: 'pointer' }}
+          onClick={() => navigate(`/daily-entries/receipt-voucher/${encodeURIComponent(text)}`)}
+        >
+          RV-{text}
+        </Tag>
+      ),
     },
     {
       title: 'Received Into (Cash/Bank)',

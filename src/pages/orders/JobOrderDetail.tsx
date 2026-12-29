@@ -27,6 +27,7 @@ import {
   DEFAULT_JOB_ORDER_STAGES
 } from '../../stores/useSettingsStore';
 import { getApiErrorMessage } from '../../utils/errorUtils';
+import { getVoucherRoute } from '../../utils/voucherNavigation';
 
 const { Title, Text } = Typography;
 
@@ -455,9 +456,18 @@ export const JobOrderDetail: React.FC = () => {
                       <Space size="small" wrap>
                         <Tag color="geekblue" style={{ margin: 0 }}>{log.stage}</Tag>
                         <Text type="secondary" style={{ fontSize: 11 }}>{log.progressPercent}%</Text>
-                        {log.linkedVType && log.linkedVNo && (
-                          <Tag color="cyan" style={{ margin: 0 }}>{log.linkedVType}-{log.linkedVNo}</Tag>
-                        )}
+                        {log.linkedVType && log.linkedVNo && (() => {
+                          const route = getVoucherRoute(`${log.linkedVType}-${log.linkedVNo}`);
+                          return (
+                            <Tag
+                              color="cyan"
+                              style={{ margin: 0, cursor: route ? 'pointer' : undefined }}
+                              onClick={route ? () => navigate(route) : undefined}
+                            >
+                              {log.linkedVType}-{log.linkedVNo}
+                            </Tag>
+                          );
+                        })()}
                       </Space>
                       {log.remarks && <div style={{ marginTop: 4 }}>{log.remarks}</div>}
                       <Text type="secondary" style={{ fontSize: 11 }}>

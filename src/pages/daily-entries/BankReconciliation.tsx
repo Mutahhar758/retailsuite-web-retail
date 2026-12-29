@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Row, Col, Card, Typography, Form, DatePicker, Select, Button,
   Table, Space, message, Checkbox, Statistic, Tag
@@ -11,11 +11,13 @@ import {
 import dayjs from 'dayjs';
 import { bankReconciliationService, type BankReconciliationLine } from '../../services/bankReconciliationService';
 import { chartOfAccountService, type ChartOfAccountHeadDto } from '../../services/chartOfAccountService';
+import { getVoucherRoute } from '../../utils/voucherNavigation';
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
 
 export const BankReconciliation: React.FC = () => {
+  const navigate = useNavigate();
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -137,7 +139,19 @@ export const BankReconciliation: React.FC = () => {
       dataIndex: 'voucherNo',
       key: 'voucherNo',
       width: 150,
-      render: (text: string) => <Tag color="blue" className="rounded-md px-2 font-medium">{text}</Tag>
+      render: (text: string) => {
+        const route = getVoucherRoute(text);
+        return (
+          <Tag
+            color="blue"
+            className="rounded-md px-2 font-medium"
+            style={route ? { cursor: 'pointer' } : undefined}
+            onClick={route ? () => navigate(route) : undefined}
+          >
+            {text}
+          </Tag>
+        );
+      }
     },
     {
       title: 'Date',

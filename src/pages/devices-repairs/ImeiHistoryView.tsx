@@ -11,6 +11,7 @@ import {
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { imeiService, type ImeiHistoryResponse } from '../../services/imeiService';
+import { getVoucherRoute } from '../../utils/voucherNavigation';
 
 const { Title, Text } = Typography;
 
@@ -154,7 +155,19 @@ export const ImeiHistoryView: React.FC = () => {
                       <Text type="secondary">{dayjs(history.purchasedIn.date).format('DD-MMM-YYYY')}</Text>
                     </div>
                     <div>
-                      <Text>Voucher: <Tag color="blue">{history.purchasedIn.voucherNo}</Tag></Text>
+                      <Text>
+                        Voucher:{' '}
+                        <Tag
+                          color="blue"
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => {
+                            const route = getVoucherRoute(history.purchasedIn!.voucherNo, 'PU');
+                            if (route) navigate(route);
+                          }}
+                        >
+                          {history.purchasedIn.voucherNo}
+                        </Tag>
+                      </Text>
                       <Text style={{ marginLeft: 12 }}>Vendor: <Text strong>{history.purchasedIn.accountTitle || history.purchasedIn.accountId}</Text></Text>
                     </div>
                     <div style={{ marginTop: 6 }}>
@@ -232,7 +245,19 @@ export const ImeiHistoryView: React.FC = () => {
                       <Text type="secondary">{dayjs(history.soldIn.date).format('DD-MMM-YYYY')}</Text>
                     </div>
                     <div>
-                      <Text>Invoice: <Tag color="green">{history.soldIn.voucherNo}</Tag></Text>
+                      <Text>
+                        Invoice:{' '}
+                        <Tag
+                          color="green"
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => {
+                            const route = getVoucherRoute(history.soldIn!.voucherNo, 'SL');
+                            if (route) navigate(route);
+                          }}
+                        >
+                          {history.soldIn.voucherNo}
+                        </Tag>
+                      </Text>
                       <Text style={{ marginLeft: 12 }}>Customer: <Text strong>{history.soldIn.accountTitle || history.soldIn.accountId}</Text></Text>
                     </div>
                     <div style={{ marginTop: 6 }}>
@@ -257,7 +282,19 @@ export const ImeiHistoryView: React.FC = () => {
                       <Text type="secondary">{dayjs(history.returnedIn.date).format('DD-MMM-YYYY')}</Text>
                     </div>
                     <div>
-                      <Text>Voucher: <Tag color="red">{history.returnedIn.voucherNo}</Tag></Text>
+                      <Text>
+                        Voucher:{' '}
+                        <Tag
+                          color="red"
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => {
+                            const route = getVoucherRoute(history.returnedIn!.voucherNo, 'SR');
+                            if (route) navigate(route);
+                          }}
+                        >
+                          {history.returnedIn.voucherNo}
+                        </Tag>
+                      </Text>
                       <Text style={{ marginLeft: 12 }}>Account: <Text strong>{history.returnedIn.accountTitle || history.returnedIn.accountId}</Text></Text>
                     </div>
                   </Card>

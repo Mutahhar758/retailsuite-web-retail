@@ -160,7 +160,15 @@ export const PurchaseReturnList: React.FC = () => {
       dataIndex: 'voucherNo',
       key: 'voucherNo',
       width: 120,
-      render: (text: string) => <Tag color="error" style={{ whiteSpace: 'nowrap' }}>PR-{text}</Tag>,
+      render: (text: string) => (
+        <Tag
+          color="error"
+          style={{ whiteSpace: 'nowrap', cursor: 'pointer' }}
+          onClick={() => navigate(`/daily-entries/purchase-return/${encodeURIComponent(text)}`)}
+        >
+          PR-{text}
+        </Tag>
+      ),
     },
     {
       title: 'Vendor',

@@ -132,7 +132,15 @@ export const StockAdjustmentList: React.FC = () => {
       dataIndex: 'voucherNo',
       key: 'voucherNo',
       width: 120,
-      render: (text: string) => <Tag color="purple" style={{ whiteSpace: 'nowrap' }}>ADJ-{text}</Tag>
+      render: (text: string) => (
+        <Tag
+          color="purple"
+          style={{ whiteSpace: 'nowrap', cursor: 'pointer' }}
+          onClick={() => navigate(`/daily-entries/stock-adjustment/${encodeURIComponent(text)}`)}
+        >
+          ADJ-{text}
+        </Tag>
+      )
     },
     {
       title: 'Date',

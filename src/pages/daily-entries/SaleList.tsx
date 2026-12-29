@@ -317,7 +317,17 @@ export const SaleList: React.FC = () => {
             </Space>
           );
         }
-        return <Tag color="blue" style={{ whiteSpace: 'nowrap' }}>SL-{record.voucherNo}</Tag>;
+        return (
+          <Tag
+            color="blue"
+            style={{ whiteSpace: 'nowrap', cursor: record.voucherNo ? 'pointer' : undefined }}
+            onClick={() => {
+              if (record.voucherNo) navigate(`/daily-entries/sale/${encodeURIComponent(record.voucherNo)}`);
+            }}
+          >
+            SL-{record.voucherNo}
+          </Tag>
+        );
       },
     },
     {

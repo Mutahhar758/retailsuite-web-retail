@@ -150,7 +150,15 @@ export const PurchaseList: React.FC = () => {
       dataIndex: 'voucherNo',
       key: 'voucherNo',
       width: 120,
-      render: (text: string) => <Tag color="blue" style={{ whiteSpace: 'nowrap' }}>PU-{text}</Tag>,
+      render: (text: string) => (
+        <Tag
+          color="blue"
+          style={{ whiteSpace: 'nowrap', cursor: 'pointer' }}
+          onClick={() => navigate(`/daily-entries/purchase/${encodeURIComponent(text)}`)}
+        >
+          PU-{text}
+        </Tag>
+      ),
     },
     {
       title: 'Vendor',

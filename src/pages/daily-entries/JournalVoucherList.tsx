@@ -142,7 +142,15 @@ export const JournalVoucherList: React.FC = () => {
       dataIndex: 'voucherNo',
       key: 'voucherNo',
       width: 120,
-      render: (text: string) => <Tag color="green" style={{ whiteSpace: 'nowrap' }}>JV-{text}</Tag>,
+      render: (text: string) => (
+        <Tag
+          color="green"
+          style={{ whiteSpace: 'nowrap', cursor: 'pointer' }}
+          onClick={() => navigate(`/daily-entries/journal-voucher/${encodeURIComponent(text)}`)}
+        >
+          JV-{text}
+        </Tag>
+      ),
     },
     {
       title: 'Narration',

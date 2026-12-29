@@ -241,7 +241,13 @@ export const RepairJobList: React.FC = () => {
       key: 'saleVNo',
       width: '110px',
       render: (val?: string) => val ? (
-        <Tag color="success">SL-{val}</Tag>
+        <Tag
+          color="success"
+          style={{ cursor: 'pointer' }}
+          onClick={() => navigate(`/daily-entries/sale/${encodeURIComponent(val)}`)}
+        >
+          SL-{val}
+        </Tag>
       ) : (
         <Tag color="default">Unbilled</Tag>
       ),
