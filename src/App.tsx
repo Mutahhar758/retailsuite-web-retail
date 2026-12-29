@@ -5,6 +5,11 @@ import { MainLayout } from './layouts/MainLayout';
 import { Login } from './pages/auth/Login';
 import { ForgotPassword } from './pages/auth/ForgotPassword';
 import { Dashboard } from './pages/dashboard/Dashboard';
+import { SalesRevenueAnalytics } from './pages/dashboard/SalesRevenueAnalytics';
+import { ProfitabilityAnalytics } from './pages/dashboard/ProfitabilityAnalytics';
+import { FinancialCashFlowAnalytics } from './pages/dashboard/FinancialCashFlowAnalytics';
+import { CustomerRecoveryAnalytics } from './pages/dashboard/CustomerRecoveryAnalytics';
+import { InventoryStockAnalytics } from './pages/dashboard/InventoryStockAnalytics';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { PaymentVoucherList } from './pages/daily-entries/PaymentVoucherList';
 import { PaymentVoucherForm } from './pages/daily-entries/PaymentVoucherForm';
@@ -180,6 +185,11 @@ function App() {
             </ProtectedRoute>
           }>
             <Route index element={<Dashboard />} />
+            <Route path="analytics/sales-revenue" element={<SalesRevenueAnalytics />} />
+            <Route path="analytics/profitability" element={<ProfitabilityAnalytics />} />
+            <Route path="analytics/cash-finance" element={<FinancialCashFlowAnalytics />} />
+            <Route path="analytics/customers-receivables" element={<CustomerRecoveryAnalytics />} />
+            <Route path="analytics/inventory-stock" element={<InventoryStockAnalytics />} />
             
             {/* Daily Entries */}
             <Route path="daily-entries/expenses" element={<ExpenseManagement />} />

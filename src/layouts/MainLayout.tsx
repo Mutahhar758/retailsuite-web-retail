@@ -140,8 +140,14 @@ export const MainLayout: React.FC = () => {
   }, [isOfflineMode, location.pathname, navigate]);
 
   const breadcrumbItems = location.pathname.split('/').filter(i => i).map((path, index, array) => {
-    const url = `/${array.slice(0, index + 1).join('/')}`;
+    const url = path === 'analytics' ? '/' : `/${array.slice(0, index + 1).join('/')}`;
     const labelMap: Record<string, string> = {
+      'analytics': 'Dashboard & Analytics',
+      'sales-revenue': 'Sales & Revenue Analytics',
+      'profitability': 'Profit & Margin Intelligence',
+      'cash-finance': 'Financial & Cash Flow',
+      'customers-receivables': 'Customer & Recovery',
+      'inventory-stock': 'Inventory & Stock Health',
       'item-details': 'Products',
       'item-categories': 'Product Category',
       'item-ledger': 'Product Ledger',
@@ -174,7 +180,7 @@ export const MainLayout: React.FC = () => {
   if (location.pathname !== '/') {
     breadcrumbItems.unshift({ title: <a onClick={(e) => { e.preventDefault(); navigate('/'); }}>Home</a> });
   } else {
-    breadcrumbItems.unshift({ title: 'Dashboard' });
+    breadcrumbItems.unshift({ title: 'Dashboard & Analytics' }, { title: 'Executive Overview' });
   }
 
   const currentOrgName = licenses.find(l => l.tenantIdentifier === currentTenantIdentifier)?.name || 'Unknown Org';
@@ -428,8 +434,22 @@ export const MainLayout: React.FC = () => {
     });
   };
 
+  const dashboardMenuGroup = useMemo(() => ({
+    key: '/analytics',
+    icon: <DashboardOutlined />,
+    label: 'Dashboard & Analytics',
+    children: [
+      { key: '/', label: 'Executive Overview' },
+      { key: '/analytics/sales-revenue', label: 'Sales & Revenue Analytics' },
+      { key: '/analytics/profitability', label: 'Profit & Margin Intelligence' },
+      { key: '/analytics/cash-finance', label: 'Financial & Cash Flow' },
+      { key: '/analytics/customers-receivables', label: 'Customer & Recovery' },
+      { key: '/analytics/inventory-stock', label: 'Inventory & Stock Health' },
+    ],
+  }), []);
+
   const baseMenuItemsWithShortcuts = useMemo(() => [
-    { key: '/', icon: <DashboardOutlined />, label: 'Dashboard' },
+    dashboardMenuGroup,
     ...(pinnedShortcuts.filter(s => s.key !== '/' && s.label !== 'Dashboard').length > 0 ? [{
       key: '/shortcuts-group',
       icon: <PushpinOutlined style={{ color: token.colorPrimary }} />,
@@ -440,7 +460,7 @@ export const MainLayout: React.FC = () => {
       }))
     }] : []),
     ...baseMenuItems
-  ], [pinnedShortcuts, baseMenuItems, token.colorPrimary]);
+  ], [dashboardMenuGroup, pinnedShortcuts, baseMenuItems, token.colorPrimary]);
 
   const menuItems = useMemo(
     () => transformMenuItems(baseMenuItemsWithShortcuts),
@@ -452,10 +472,45 @@ export const MainLayout: React.FC = () => {
     const result: SearchableNavItem[] = [
       {
         key: '/',
-        label: 'Dashboard',
-        moduleLabel: 'Dashboard',
+        label: 'Executive Overview',
+        moduleLabel: 'Dashboard & Analytics',
         icon: <DashboardOutlined />,
-        keywords: ['home', 'overview'],
+        keywords: ['home', 'overview', 'dashboard', 'analytics'],
+      },
+      {
+        key: '/analytics/sales-revenue',
+        label: 'Sales & Revenue Analytics',
+        moduleLabel: 'Dashboard & Analytics',
+        icon: <DashboardOutlined />,
+        keywords: ['sales', 'revenue', 'collection', 'aov', 'discounts', 'returns', 'dashboard', 'analytics'],
+      },
+      {
+        key: '/analytics/profitability',
+        label: 'Profit & Margin Intelligence',
+        moduleLabel: 'Dashboard & Analytics',
+        icon: <DashboardOutlined />,
+        keywords: ['profit', 'margin', 'cogs', 'gross profit', 'scatter', 'dashboard', 'analytics'],
+      },
+      {
+        key: '/analytics/cash-finance',
+        label: 'Financial & Cash Flow',
+        moduleLabel: 'Dashboard & Analytics',
+        icon: <DashboardOutlined />,
+        keywords: ['cash', 'bank', 'treasury', 'finance', 'p&l', 'balance sheet', 'expenses', 'dashboard', 'analytics'],
+      },
+      {
+        key: '/analytics/customers-receivables',
+        label: 'Customer & Recovery',
+        moduleLabel: 'Dashboard & Analytics',
+        icon: <DashboardOutlined />,
+        keywords: ['customer', 'recovery', 'receivables', 'debtors', 'collections', 'dashboard', 'analytics'],
+      },
+      {
+        key: '/analytics/inventory-stock',
+        label: 'Inventory & Stock Health',
+        moduleLabel: 'Dashboard & Analytics',
+        icon: <DashboardOutlined />,
+        keywords: ['inventory', 'stock', 'abc', 'dead stock', 'restock', 'warehouse', 'dashboard', 'analytics'],
       },
     ];
     for (const mod of baseMenuItems) {
@@ -623,6 +678,7 @@ export const MainLayout: React.FC = () => {
               theme={appTheme}
               mode="inline"
               selectedKeys={[location.pathname]}
+              defaultOpenKeys={location.pathname === '/' || location.pathname.startsWith('/analytics') ? ['/analytics'] : undefined}
               items={activeMenuItems}
               onClick={({ key }) => navigate(key)}
             />
